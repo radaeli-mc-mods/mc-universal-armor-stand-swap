@@ -1,0 +1,21 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="amor_advanced_stands_shift_swap_gametest"
+version="0.0.0"
+displayName="Amor Advanced Stands Shift Swap - GameTests"
+description='''Development-only GameTests. Never shipped.'''
+
+[[dependencies.amor_advanced_stands_shift_swap_gametest]]
+modId="amor_advanced_stands_shift_swap"
+type="required"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.amor_advanced_stands_shift_swap_gametest]]
+modId="advancedstands"
+type="required"
+ordering="AFTER"
+side="BOTH"

@@ -1,0 +1,100 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.144'
+}
+
+group = mod_group_id
+version = mod_version
+
+base {
+    archivesName = "${mod_id}-neoforge"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
+    withSourcesJar()
+}
+
+// Development-only GameTests. A separate source set and mod id, never packaged in the mod JAR.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+    gametestRuntimeClasspath.extendsFrom localRuntime
+}
+
+// Advanced Stands (and its Architectury dependency) are only loaded at runtime in dev and tests.
+// We never compile against them and never bundle them: drop the jars in libs/dev-mods (gitignored).
+// Override the folder with -PdevModsDir=<path>.
+def devModsDir = file(providers.gradleProperty('devModsDir').getOrElse('libs/dev-mods'))
+dependencies {
+    localRuntime fileTree(dir: devModsDir, include: '*.jar')
+}
+
+neoForge {
+    version = neoforge_version
+    addModdingDependenciesTo sourceSets.gametest
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+        "${mod_id}_gametest" {
+            sourceSet sourceSets.gametest
+        }
+    }
+
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('runs/client')
+            loadedMods = [mods.getByName(mod_id)]
+        }
+        server {
+            server()
+            gameDirectory = project.file('runs/server')
+            loadedMods = [mods.getByName(mod_id)]
+            programArgument '--nogui'
+        }
+        // Headless GameTests against the real Advanced Stands jar. Exits with a failure code on any failed test.
+        gameTest {
+            type = 'gameTestServer'
+            gameDirectory = project.file('runs/gametest')
+            sourceSet = sourceSets.gametest
+            loadedMods = [mods.getByName(mod_id), mods.getByName("${mod_id}_gametest")]
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id}_gametest"
+        }
+    }
+
+}
+
+processResources {
+    def properties = [
+        version: "${mod_version}+${minecraft_version}",
+        mod_id: mod_id,
+        mod_name: mod_name,
+        mod_description: mod_description,
+        mod_authors: mod_authors,
+        mod_license: mod_license,
+        minecraft_version: minecraft_version,
+        neoforge_version: neoforge_version,
+        neoforge_loader_version_range: neoforge_loader_version_range
+    ]
+    inputs.properties(properties)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(properties)
+    }
+    filesMatching('pack.mcmeta') {
+        expand(properties)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = java_version as int
+}
