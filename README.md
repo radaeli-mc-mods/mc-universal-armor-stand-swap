@@ -1,4 +1,4 @@
-<p align="center" style="text-align: center;"><img src="PENDING_CURSEFORGE_LOGO_URL" alt="Amor Advanced Stands Shift Swap"></p>
+<p align="center" style="text-align: center;"><img src="PENDING_CURSEFORGE_LOGO_URL" alt="Universal Armor Stands Swap"></p>
 
 <p align="center" style="text-align: center;">For vanilla armor stands and <b>Advanced Stands</b></p>
 
@@ -30,7 +30,7 @@ A normal right-click (without sneaking) works exactly as before. Players in adve
 <p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-amor-advanced-stands-shift-swap/main/docs/gallery/section-titles/requirements.png" alt="REQUIREMENTS" width="355"></p>
 
 - Minecraft **1.21.1**
-- NeoForge **21.1.236** or newer
+- **NeoForge** 21.1.236 or newer, or **Fabric** (Loader 0.17.2 or newer, with Fabric API)
 - **Advanced Stands** (and Architectury, which it needs) is optional. Without it, only the vanilla armor stand is affected.
 
 Install it on both the **client** and the **server**.

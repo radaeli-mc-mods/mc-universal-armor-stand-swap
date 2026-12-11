@@ -1,28 +1,58 @@
 # Development
 
+## Layout
+
+```text
+gradle.properties            identity shared by every target (mod id, name, version, group)
+gradle/target-conventions.gradle
+build.gradle, settings.gradle   CI aggregator: builds, tests and verifies each target with its own wrapper and JDK
+tools/check_jar.py           production-jar check (identity, loader, Java, metadata, nothing of other loaders or mods)
+shared/src/main/java         code common to every target (SwapRules, StandPlatform, IntegrationRegistry, ...)
+targets/<minecraft>/
+  gradle.properties, settings.gradle, gradlew   the target's own wrapper and version pins
+  src/main/java              code common to the loaders of this Minecraft version (the integrations)
+  src/gametest               GameTest scenarios common to the loaders of this Minecraft version
+  neoforge/, fabric/         one module per loader: entry point, hooks, metadata, access transformer or widener
+libs/dev-mods/<minecraft>-<loader>/   optional mods for dev runtime and tests (gitignored)
+```
+
+The 1.21.1 target builds with Gradle 9.4.0, Loom 1.15.5 and ModDevGradle 2.0.148: the Fabric Advanced Stands jar was
+built with Loom 1.14, and an older Loom refuses to remap it.
+
+Only `StandPlatform` is implemented per loader (is a mod loaded, give me a fake player). Everything else is plain
+Minecraft code, so nothing outside a loader module imports a NeoForge or Fabric class. Active targets: `1.21.1`
+NeoForge and Fabric.
+
 ## Local setup
 
 The vanilla armor stand needs nothing extra. Advanced Stands is never compiled against nor bundled: in development it
-is only loaded at runtime, from `libs/dev-mods/` (gitignored). Put these two jars there before running the client or
-the GameTests:
+is only loaded at runtime, from `libs/dev-mods/<minecraft>-<loader>/` (gitignored). Put these jars there before
+running the client or the GameTests with the optional mods:
 
-- Advanced Stands 2.0.0 for NeoForge 1.21.1 (the suite also passes with 1.0.0: point `-PdevModsDir` at a folder
-  holding that jar to check)
-- Architectury 13.0.8 for NeoForge (required by Advanced Stands)
+- `libs/dev-mods/1.21.1-neoforge/`: Advanced Stands 2.0.0 for NeoForge 1.21.1 (the suite also passes with 1.0.0:
+  point `-PdevModsDir` at a folder holding that jar to check) and Architectury 13.0.8 for NeoForge.
+- `libs/dev-mods/1.21.1-fabric/`: Advanced Stands 2.0.0 for Fabric 1.21.1 (CurseForge, "Advanced Stands MC 1.21.1 - 2.0.0
+  Fabric") and Architectury 13.0.8 for Fabric (Modrinth). Advanced Stands needs Fabric Loader 0.19.2 or newer, so the dev
+  runtime uses `fabric_loader_dev_version` while the mod declares the lower minimum.
 
 Use `-PdevModsDir=<folder>` to load them from somewhere else. The build itself does not need them.
 
 ## Tasks
 
-- Build: `gradlew.bat build`
-- Run client: `gradlew.bat runClient` (VS Code: `Amor Advanced Stands Shift Swap: Run NeoForge Client`)
-- GameTests: `gradlew.bat runGameTest` (VS Code: `Amor Advanced Stands Shift Swap: Run GameTests`). Headless, with
-  every jar in `libs/dev-mods` loaded (profile `all`): the vanilla suite plus the Advanced Stands suite against the real
-  jar. The task fails when any test fails.
-- GameTests without optional mods: `gradlew.bat runGameTest -PtestProfile=none` (VS Code: `... Run GameTests (no
-  optional mods)`). Only the vanilla suite runs, and it proves the mod loads and works without Advanced Stands.
+Run them from `targets/<minecraft>/` with that folder's `gradlew.bat`, or use the VS Code tasks (one set per loader):
 
-The tests live in `src/gametest` under their own mod id and are never packaged. Run both profiles before a release.
+- Build: `gradlew.bat :neoforge:build` / `gradlew.bat :fabric:build`
+- Run client: `:neoforge:runClient` / `:fabric:runClient`
+- GameTests: `:neoforge:runGameTest` / `:fabric:runGametest`. Headless, with every jar of the target's dev-mods folder
+  loaded (profile `all`): the vanilla suite plus the Advanced Stands suite against the real jar. The task fails when
+  any test fails.
+- GameTests without optional mods: add `-PtestProfile=none`. Only the vanilla suite runs, and it proves the mod loads
+  and works without Advanced Stands. CI runs this profile, because the Advanced Stands jar cannot be committed.
+- Everything, from the repository root: `gradlew.bat verifyAll` (or `ci-neoforge-1.21.1` / `ci-fabric-1.21.1` for one
+  target). Each target builds with its own JDK, runs the `none` GameTests and checks the production jar.
+
+The tests live in `targets/<minecraft>/src/gametest` (scenarios) and in each loader's own `src/gametest` (entry point
+and hooks), under their own mod id, and are never packaged. Run both profiles on every target before a release.
 
 The design and the clean-room rules are in [PLAN.md](PLAN.md); the all-in-one roadmap is in
 [PRD-all-in-one.md](PRD-all-in-one.md).
@@ -43,19 +73,19 @@ create GitHub Releases.
 
 ### Pipeline settings
 
-The values in `.github/mod-pipeline.json` are placeholders. JSON has no
+The `curseforge.projectId` in `.github/mod-pipeline.json` is still a placeholder. JSON has no
 comments and the schema rejects extra keys, so use this table to find what to
 fill in:
 
 | Field                      | Template value                          | What to put there                                                                                                                                              |
 | -------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `displayName`              | `REPLACE_ME Amor Advanced Stands Shift Swap`                | **Required.** The mod name used in CurseForge file titles.                                                                                                     |
+| `displayName`              | `Universal Armor Stands Swap`                | **Required.** The mod name used in CurseForge file titles.                                                                                                     |
 | `curseforge.projectId`     | `"0"`                                   | **Required.** The numeric CurseForge project ID, as a string of digits (for example `"123456"`), not the slug. `"0"` passes validation, so replace it yourself. |
-| `targets[].files`          | `build/libs/amor_advanced_stands_shift_swap-neoforge-*.jar`  | **Required.** Replace `amor_advanced_stands_shift_swap` with your `mod_id`.                                                                                                         |
+| `targets[].files`          | `targets/1.21.1/neoforge/build/libs/universal_armor_stands_swap-*+1.21.1-neoforge.jar` | **Required.** One entry per target, with the target's own `build/libs` folder and your `mod_id`.                                                       |
 | `targets[].dependencies`   | `[]`                                    | One entry per CurseForge dependency, such as `"r-ui-lib(required)"` or `"jei(optional)"`. Keep `[]` if there are none.                                         |
 | `curseforge.releaseType`   | `auto`                                  | `auto`, `alpha`, `beta` or `release`. See the note on the release channel below.                                                                               |
-| `checks`                   | `["test"]`                              | Gradle tasks to run before releasing and on pull requests.                                                                                                     |
-| `java`, `targets[]` others | Java 21, NeoForge, Minecraft 1.21.1     | Change only if you change the toolchain or add targets.                                                                                                        |
+| `checks`                   | `[]`                                    | Gradle tasks to run before releasing and on pull requests. The GameTests run inside each target's `ci-<target>` task instead.                                   |
+| `java`, `targets[]` others | Java 21, NeoForge and Fabric, Minecraft 1.21.1 | Add one entry (and one `ci-<target>` task in `build.gradle`) per new target.                                                                     |
 
 **Release channel:** as of December 2026, the release workflow on `mc-ci`'s
 `main` branch does not apply `releaseType`. It reuses the channel of the latest

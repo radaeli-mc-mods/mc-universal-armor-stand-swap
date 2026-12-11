@@ -1,6 +1,6 @@
-# Plano de implementação: Amor Advanced Stands Shift Swap
+# Plano de implementação: Advanced Stands (agora parte do Universal Armor Stands Swap)
 
-> Este é o plano original, só do Advanced Stands. A fase 1 do [PRD all-in-one](PRD-all-in-one.md) adicionou o armor stand vanilla: o código abaixo agora fica em `integration/advancedstands/`, as regras comuns em `SwapRules` e o registro de integrações em `integration/IntegrationRegistry`. Os testes daqui estão em `AdvancedStandsTests`.
+> Este é o plano original, só do Advanced Stands. A fase 1 do [PRD all-in-one](PRD-all-in-one.md) adicionou o armor stand vanilla: o código abaixo agora fica em `integration/advancedstands/`, as regras comuns em `SwapRules` e o registro de integrações em `integration/IntegrationRegistry`. Os testes daqui estão em `AdvancedStandsScenarios`. A fase 2 renomeou o mod para **Universal Armor Stands Swap** (`universal_armor_stands_swap`) e dividiu o código em `shared/` e `targets/1.21.1/` (NeoForge e Fabric): o clique do `FakePlayer` passa pelo `StandPlatform` de cada loader, o resto do algoritmo é o mesmo. Onde este texto diz `PlayerInteractEvent.RightClickBlock`, na Fabric é o `UseBlockCallback`; o caminho de teste é o mesmo.
 
 ## Premissa
 
@@ -56,7 +56,7 @@ Shift + clique direito num stand do Advanced Stands troca o equipamento do jogad
 
 Nos dois lados o evento é cancelado com `SUCCESS` (braço balança e o cliente envia o pacote). O swap só roda no servidor.
 
-## Game tests (`src/gametest`, mod `amor_advanced_stands_shift_swap_gametest`, nunca empacotado)
+## Game tests (`targets/1.21.1/src/gametest`, mod `universal_armor_stands_swap_gametest`, nunca empacotado)
 
 Rodam headless contra o jar real com `gradlew runGameTest`.
 
@@ -76,6 +76,6 @@ Rodam headless contra o jar real com `gradlew runGameTest`.
 
 ## Entrega
 
-- `gradlew build` verde.
-- `gradlew runGameTest` com todos os testes passando.
-- Task do VSCode `Run NeoForge Client` abre o cliente com Advanced Stands e Architectury carregados (vindos de `libs/dev-mods`).
+- `gradlew :neoforge:build` verde.
+- `gradlew :neoforge:runGameTest` com todos os testes passando.
+- Task do VSCode `Universal Armor Stands Swap 1.21.1 NeoForge: Run Client` abre o cliente com Advanced Stands e Architectury carregados (vindos de `libs/dev-mods/1.21.1-neoforge`).

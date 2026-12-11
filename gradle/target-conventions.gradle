@@ -1,0 +1,89 @@
+// Applied by every loader module of a target (targets/<minecraft>/<loader>/build.gradle).
+// Identity comes from the root gradle.properties, versions from targets/<minecraft>/gradle.properties.
+def identity = new Properties()
+rootProject.file('../../gradle.properties').withInputStream { identity.load(it) }
+
+def targetProps = new Properties()
+rootProject.file('gradle.properties').withInputStream { targetProps.load(it) }
+
+ext.modId = identity.getProperty('mod_id')
+ext.modName = identity.getProperty('mod_name')
+ext.modVersion = findProperty('mod_version') ?: identity.getProperty('mod_version')
+ext.modGroupId = identity.getProperty('mod_group_id')
+ext.modLicense = identity.getProperty('mod_license')
+ext.modAuthors = identity.getProperty('mod_authors')
+ext.modDescription = identity.getProperty('mod_description')
+ext.minecraftVersion = targetProps.getProperty('minecraft_version')
+def targetJavaVersion = targetProps.getProperty('java_version') as int
+ext.javaVersion = targetJavaVersion
+ext.neoforgeVersion = targetProps.getProperty('neoforge_version', '')
+ext.neoforgeLoaderVersionRange = targetProps.getProperty('neoforge_loader_version_range', '')
+ext.fabricLoaderVersion = targetProps.getProperty('fabric_loader_version', '')
+ext.fabricLoaderDevVersion = targetProps.getProperty('fabric_loader_dev_version', fabricLoaderVersion)
+ext.fabricApiVersion = targetProps.getProperty('fabric_api_version', '')
+ext.mod_id = modId
+ext.mod_name = modName
+ext.mod_version = modVersion
+ext.mod_group_id = modGroupId
+ext.minecraft_version = minecraftVersion
+ext.java_version = javaVersion
+ext.neoforge_version = neoforgeVersion
+ext.loaderId = project.name
+
+group = modGroupId
+version = "${modVersion}+${minecraftVersion}-${loaderId}"
+base { archivesName = modId }
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
+    withSourcesJar()
+}
+
+// Code common to every loader of this Minecraft version, then code common to every Minecraft version.
+sourceSets {
+    main {
+        java.srcDir(rootProject.file('src/main/java'))
+        java.srcDir(rootProject.file('../../shared/src/main/java'))
+        resources.srcDir(rootProject.file('../../shared/src/main/resources'))
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = targetJavaVersion
+}
+
+tasks.named('processResources').configure {
+    def expanded = [
+        version: "${modVersion}+${minecraftVersion}",
+        mod_id: modId,
+        mod_name: modName,
+        mod_description: modDescription,
+        mod_authors: modAuthors,
+        mod_license: modLicense,
+        minecraft_version: minecraftVersion,
+        java_version: "${targetJavaVersion}",
+        neoforge_version: neoforgeVersion,
+        neoforge_loader_version_range: neoforgeLoaderVersionRange,
+        fabric_loader_version: fabricLoaderVersion,
+        fabric_api_version: fabricApiVersion
+    ]
+    inputs.properties(expanded)
+    filesMatching(['META-INF/neoforge.mods.toml', 'META-INF/mods.toml', 'fabric.mod.json', 'pack.mcmeta']) {
+        expand(expanded)
+    }
+}
+
+// Optional mods (Advanced Stands, and its Architectury) are only ever loaded at runtime in dev and in the GameTests.
+// We never compile against them and never bundle them: drop the jars in libs/dev-mods/<minecraft>-<loader>/ (gitignored).
+//   -PtestProfile=none  runs the game without any optional mod
+//   -PtestProfile=all   (default) loads every jar in the folder
+//   -PdevModsDir=<path> loads them from somewhere else
+def profile = providers.gradleProperty('testProfile').getOrElse('all')
+if (!(profile in ['all', 'none'])) {
+    throw new GradleException("Unknown testProfile '${profile}': use 'all' or 'none'")
+}
+ext.testProfile = profile
+ext.devModsDir = rootProject.file(providers.gradleProperty('devModsDir')
+        .getOrElse("../../libs/dev-mods/${minecraftVersion}-${project.name}"))
+ext.devModJars = profile == 'all' ? fileTree(dir: devModsDir, include: '*.jar') : files()

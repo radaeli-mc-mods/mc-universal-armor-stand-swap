@@ -2,19 +2,19 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Amor Advanced Stands Shift Swap: Build",
+      "label": "Universal Armor Stands Swap 1.21.1 NeoForge: Build",
       "type": "process",
-      "command": "${workspaceFolder}\\gradlew.bat",
+      "command": "${workspaceFolder}\\targets\\1.21.1\\gradlew.bat",
       "args": [
         "--no-daemon",
         "--no-parallel",
-        "build",
+        ":neoforge:build",
         "--console=plain"
       ],
       "options": {
-        "cwd": "${workspaceFolder}",
+        "cwd": "${workspaceFolder}\\targets\\1.21.1",
         "env": {
-          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-amor_advanced_stands_shift_swap"
+          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-universal-armor-stands-swap"
         }
       },
       "group": "build",
@@ -26,19 +26,19 @@
       }
     },
     {
-      "label": "Amor Advanced Stands Shift Swap: Run NeoForge Client",
+      "label": "Universal Armor Stands Swap 1.21.1 NeoForge: Run Client",
       "type": "process",
-      "command": "${workspaceFolder}\\gradlew.bat",
+      "command": "${workspaceFolder}\\targets\\1.21.1\\gradlew.bat",
       "args": [
         "--no-daemon",
         "--no-parallel",
-        "runClient",
+        ":neoforge:runClient",
         "--console=plain"
       ],
       "options": {
-        "cwd": "${workspaceFolder}",
+        "cwd": "${workspaceFolder}\\targets\\1.21.1",
         "env": {
-          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-amor_advanced_stands_shift_swap"
+          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-universal-armor-stands-swap"
         }
       },
       "group": "test",
@@ -50,19 +50,19 @@
       }
     },
     {
-      "label": "Amor Advanced Stands Shift Swap: Run GameTests",
+      "label": "Universal Armor Stands Swap 1.21.1 NeoForge: Run GameTests",
       "type": "process",
-      "command": "${workspaceFolder}\\gradlew.bat",
+      "command": "${workspaceFolder}\\targets\\1.21.1\\gradlew.bat",
       "args": [
         "--no-daemon",
         "--no-parallel",
-        "runGameTest",
+        ":neoforge:runGameTest",
         "--console=plain"
       ],
       "options": {
-        "cwd": "${workspaceFolder}",
+        "cwd": "${workspaceFolder}\\targets\\1.21.1",
         "env": {
-          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-amor_advanced_stands_shift_swap"
+          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-universal-armor-stands-swap"
         }
       },
       "group": "test",
@@ -74,20 +74,117 @@
       }
     },
     {
-      "label": "Amor Advanced Stands Shift Swap: Run GameTests (no optional mods)",
+      "label": "Universal Armor Stands Swap 1.21.1 NeoForge: Run GameTests (no optional mods)",
       "type": "process",
-      "command": "${workspaceFolder}\\gradlew.bat",
+      "command": "${workspaceFolder}\\targets\\1.21.1\\gradlew.bat",
       "args": [
         "--no-daemon",
         "--no-parallel",
-        "runGameTest",
+        ":neoforge:runGameTest",
         "-PtestProfile=none",
         "--console=plain"
       ],
       "options": {
-        "cwd": "${workspaceFolder}",
+        "cwd": "${workspaceFolder}\\targets\\1.21.1",
         "env": {
-          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-amor_advanced_stands_shift_swap"
+          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-universal-armor-stands-swap"
+        }
+      },
+      "group": "test",
+      "problemMatcher": "$gradle",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Universal Armor Stands Swap 1.21.1 Fabric: Build",
+      "type": "process",
+      "command": "${workspaceFolder}\\targets\\1.21.1\\gradlew.bat",
+      "args": [
+        "--no-daemon",
+        "--no-parallel",
+        ":fabric:build",
+        "--console=plain"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}\\targets\\1.21.1",
+        "env": {
+          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-universal-armor-stands-swap"
+        }
+      },
+      "group": "build",
+      "problemMatcher": "$gradle",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Universal Armor Stands Swap 1.21.1 Fabric: Run Client",
+      "type": "process",
+      "command": "${workspaceFolder}\\targets\\1.21.1\\gradlew.bat",
+      "args": [
+        "--no-daemon",
+        "--no-parallel",
+        ":fabric:runClient",
+        "--console=plain"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}\\targets\\1.21.1",
+        "env": {
+          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-universal-armor-stands-swap"
+        }
+      },
+      "group": "test",
+      "problemMatcher": "$gradle",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Universal Armor Stands Swap 1.21.1 Fabric: Run GameTests",
+      "type": "process",
+      "command": "${workspaceFolder}\\targets\\1.21.1\\gradlew.bat",
+      "args": [
+        "--no-daemon",
+        "--no-parallel",
+        ":fabric:runGametest",
+        "--console=plain"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}\\targets\\1.21.1",
+        "env": {
+          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-universal-armor-stands-swap"
+        }
+      },
+      "group": "test",
+      "problemMatcher": "$gradle",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
+    },
+    {
+      "label": "Universal Armor Stands Swap 1.21.1 Fabric: Run GameTests (no optional mods)",
+      "type": "process",
+      "command": "${workspaceFolder}\\targets\\1.21.1\\gradlew.bat",
+      "args": [
+        "--no-daemon",
+        "--no-parallel",
+        ":fabric:runGametest",
+        "-PtestProfile=none",
+        "--console=plain"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}\\targets\\1.21.1",
+        "env": {
+          "GRADLE_USER_HOME": "${workspaceFolder}\\.gradle-universal-armor-stands-swap"
         }
       },
       "group": "test",

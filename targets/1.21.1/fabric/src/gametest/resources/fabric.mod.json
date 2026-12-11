@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "universal_armor_stands_swap_gametest",
+  "version": "0.0.0",
+  "name": "Universal Armor Stands Swap - GameTests",
+  "description": "Development-only GameTests. Never shipped.",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["com.radaeli.universalarmorstandsswap.fabric.gametest.FabricGameTests"]
+  },
+  "depends": {
+    "universal_armor_stands_swap": "*"
+  }
+}

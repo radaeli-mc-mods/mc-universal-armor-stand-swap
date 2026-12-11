@@ -1,107 +1,110 @@
+import groovy.json.JsonSlurper
+
 plugins {
-    id 'net.neoforged.moddev' version '2.0.144'
+    id 'java-base'
 }
 
-group = mod_group_id
-version = mod_version
+def pipeline = new JsonSlurper().parse(file('.github/mod-pipeline.json'))
+def windows = System.getProperty('os.name').startsWith('Windows')
+def wrapperCommand = windows ? ['cmd.exe', '/d', '/c', '.\\gradlew.bat'] : ['sh', './gradlew']
+def python = providers.gradleProperty('ciPython').orElse(windows ? 'python' : 'python3')
+def modId = providers.gradleProperty('mod_id')
+def modVersion = providers.gradleProperty('mod_version')
 
-base {
-    archivesName = "${mod_id}-neoforge"
-}
+// GameTests of each target, run without any optional mod: the Advanced Stands jar is all-rights-reserved and cannot be
+// committed, so CI proves that the mod loads and works with vanilla armor stands only. The profile with the optional
+// mods (-PtestProfile=all, the default) runs locally, from the jars in libs/dev-mods/<minecraft>-<loader>/.
+def extraTargetChecks = [
+    'neoforge-1.21.1': [':neoforge:runGameTest'],
+    'fabric-1.21.1': [':fabric:runGametest']
+]
 
-java {
-    toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
-    withSourcesJar()
-}
+def buildTasks = []
+def ciTasks = []
 
-// Development-only GameTests. A separate source set and mod id, never packaged in the mod JAR.
-sourceSets {
-    gametest {
-        compileClasspath += sourceSets.main.output
-        runtimeClasspath += sourceSets.main.output
-    }
-}
-
-configurations {
-    localRuntime
-    runtimeClasspath.extendsFrom localRuntime
-    gametestRuntimeClasspath.extendsFrom localRuntime
-}
-
-// Advanced Stands (and its Architectury dependency) are only loaded at runtime in dev and tests.
-// We never compile against them and never bundle them: drop the jars in libs/dev-mods (gitignored).
-// Override the folder with -PdevModsDir=<path>.
-// -PtestProfile=none runs the game without any optional mod (default: all, every jar in the folder).
-def devModsDir = file(providers.gradleProperty('devModsDir').getOrElse('libs/dev-mods'))
-def testProfile = providers.gradleProperty('testProfile').getOrElse('all')
-if (!(testProfile in ['all', 'none'])) {
-    throw new GradleException("Unknown testProfile '${testProfile}': use 'all' or 'none'")
-}
-dependencies {
-    if (testProfile == 'all') {
-        localRuntime fileTree(dir: devModsDir, include: '*.jar')
-    }
-}
-
-neoForge {
-    version = neoforge_version
-    addModdingDependenciesTo sourceSets.gametest
-
-    mods {
-        "${mod_id}" {
-            sourceSet sourceSets.main
-        }
-        "${mod_id}_gametest" {
-            sourceSet sourceSets.gametest
-        }
+pipeline.targets.each { target ->
+    def minecraft = target.gameVersions[0]
+    def loader = target.loaders[0]
+    def targetJava = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(target.java)
     }
 
-    runs {
-        client {
-            client()
-            gameDirectory = project.file('runs/client')
-            loadedMods = [mods.getByName(mod_id)]
+    // Launch the target's wrapper with its own JDK and Gradle distribution.
+    def targetBuild = tasks.register("build-${target.id}", Exec) {
+        group = 'build'
+        description = "Builds the ${target.id} production JAR"
+        workingDir "targets/${minecraft}"
+        commandLine(wrapperCommand + [
+            ":${loader}:clean", ":${loader}:build",
+            "-Pmod_version=${modVersion.get()}",
+            '--no-daemon', '--no-parallel', '--console=plain', '--stacktrace'
+        ])
+        doFirst {
+            environment 'JAVA_HOME', targetJava.get().metadata.installationPath.asFile.absolutePath
         }
-        server {
-            server()
-            gameDirectory = project.file('runs/server')
-            loadedMods = [mods.getByName(mod_id)]
-            programArgument '--nogui'
-        }
-        // Headless GameTests (with the optional mods of the chosen testProfile). Exits non-zero on any failed test.
-        gameTest {
-            type = 'gameTestServer'
-            gameDirectory = project.file('runs/gametest')
-            sourceSet = sourceSets.gametest
-            loadedMods = [mods.getByName(mod_id), mods.getByName("${mod_id}_gametest")]
-            systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id}_gametest"
+    }
+    buildTasks << targetBuild
+
+    def extraTasks = extraTargetChecks.getOrDefault(target.id, [])
+    def extraCheck = null
+    if (!extraTasks.isEmpty()) {
+        extraCheck = tasks.register("test-${target.id}", Exec) {
+            group = 'verification'
+            description = "Runs the GameTests of ${target.id} without optional mods"
+            dependsOn targetBuild
+            workingDir "targets/${minecraft}"
+            commandLine(wrapperCommand + extraTasks + [
+                '-PtestProfile=none',
+                "-Pmod_version=${modVersion.get()}",
+                '--no-daemon', '--no-parallel', '--console=plain', '--stacktrace'
+            ])
+            doFirst {
+                environment 'JAVA_HOME', targetJava.get().metadata.installationPath.asFile.absolutePath
+            }
         }
     }
 
+    def ciTask = tasks.register(target.task, Exec) {
+        group = 'verification'
+        description = "Builds, runs the GameTests and verifies the ${target.id} production JAR"
+        dependsOn targetBuild
+        if (extraCheck != null) {
+            dependsOn extraCheck
+        }
+        doFirst {
+            def jars = fileTree(rootDir) { include target.files }.files
+            if (jars.size() != 1) {
+                throw new GradleException("Expected one production JAR for ${target.id}, found ${jars}")
+            }
+            commandLine python.get(), 'tools/check_jar.py', '--jar', jars.first(),
+                '--minecraft-version', minecraft, '--loader', loader, '--java', target.java,
+                '--mod-id', modId.get(), '--mod-version', modVersion.get()
+        }
+    }
+    ciTasks << ciTask
 }
 
-processResources {
-    def properties = [
-        version: "${mod_version}+${minecraft_version}",
-        mod_id: mod_id,
-        mod_name: mod_name,
-        mod_description: mod_description,
-        mod_authors: mod_authors,
-        mod_license: mod_license,
-        minecraft_version: minecraft_version,
-        neoforge_version: neoforge_version,
-        neoforge_loader_version_range: neoforge_loader_version_range
-    ]
-    inputs.properties(properties)
-    filesMatching('META-INF/neoforge.mods.toml') {
-        expand(properties)
+// One target at a time: each one launches its own Gradle with its own JDK.
+for (int i = 1; i < buildTasks.size(); i++) {
+    def prevBuild = buildTasks[i - 1]
+    def prevCi = ciTasks[i - 1]
+    buildTasks[i].configure {
+        mustRunAfter prevBuild
+        mustRunAfter prevCi
     }
-    filesMatching('pack.mcmeta') {
-        expand(properties)
+    ciTasks[i].configure {
+        mustRunAfter prevCi
     }
 }
 
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-    options.release = java_version as int
+tasks.register('buildAll') {
+    group = 'build'
+    description = 'Builds all targets sequentially using each target wrapper and JDK.'
+    dependsOn buildTasks
+}
+
+tasks.register('verifyAll') {
+    group = 'verification'
+    description = 'Builds, tests and verifies all targets sequentially.'
+    dependsOn ciTasks
 }

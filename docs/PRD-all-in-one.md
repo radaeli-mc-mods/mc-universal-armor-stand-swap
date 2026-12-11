@@ -69,6 +69,16 @@ O projeto continua de alvo único (NeoForge 1.21.1, mod id atual), sem lib de te
 
 ## Fase 2: arquitetura multiloader, só 1.21.1
 
+> **Status (2026-12-11): implementada; falta só a validação em jogo.** `verifyAll` verde: `neoforge-1.21.1` e `fabric-1.21.1` fazem build limpo, passam 13/13 GameTests no perfil `none` e passam no `check_jar.py`. No perfil `all`, com o Advanced Stands 2.0.0 e o Architectury 13.0.8 do loader, os dois passam 26/26. Com o handler desligado, 9 testes falham nos dois loaders (exit 1).
+>
+> O alvo 1.21.1 usa Gradle 9.4.0, Loom 1.15.5 e ModDevGradle 2.0.148, as versões dos alvos 26.x dos projetos irmãos. Foi preciso por causa do jar Fabric do Advanced Stands 2.0.0: ele foi gerado com o Loom 1.14 e o Loom 1.9.2 se recusa a remapear mods mais novos que ele. Esse jar também exige Fabric Loader 0.19.2 ou mais novo, então o runtime de dev usa o 0.19.2 (`fabric_loader_dev_version`) e o mod continua declarando o mínimo 0.17.2.
+>
+> Desvios do desenho original:
+> - `VanillaArmorStandIntegration`, `AdvancedStandsIntegration` e `StandSwapper` ficaram em `targets/1.21.1/src/main/java`, compartilhados pelos dois loaders da mesma versão (como os mixins do `vertical-trapdoors`), em vez de duplicados em `neoforge/` e `fabric/`. O que muda por loader é só o `StandPlatform` (`isModLoaded` e `fakePlayer`), os hooks de clique e o access transformer ou widener.
+> - `SwapRules` e `StandKind` estão em `shared/`, mas `SwapRules#isBound` usa os componentes de encantamento do 1.21: na fase 3 isso passa para o módulo do alvo.
+> - Os cenários de teste viraram métodos públicos estáticos em `targets/1.21.1/src/gametest` (`VanillaScenarios`, `AdvancedStandsScenarios`). Um `ScenarioSuite` os registra por `@GameTestGenerator` nos dois loaders, e o Advanced Stands só entra quando o mod está carregado.
+> - O CI roda só o perfil `none`: o jar do Advanced Stands é ARR e não pode ser commitado. O perfil `all` roda localmente.
+
 O objetivo é validar a arquitetura nova sem mudar a jogabilidade.
 
 **Escopo**
