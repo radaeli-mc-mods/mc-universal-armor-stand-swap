@@ -1,5 +1,7 @@
 # Plano de implementação: Amor Advanced Stands Shift Swap
 
+> Este é o plano original, só do Advanced Stands. A fase 1 do [PRD all-in-one](PRD-all-in-one.md) adicionou o armor stand vanilla: o código abaixo agora fica em `integration/advancedstands/`, as regras comuns em `SwapRules` e o registro de integrações em `integration/IntegrationRegistry`. Os testes daqui estão em `AdvancedStandsTests`.
+
 ## Premissa
 
 Shift + clique direito num stand do Advanced Stands troca o equipamento do jogador com o do stand.
@@ -26,6 +28,13 @@ Shift + clique direito num stand do Advanced Stands troca o equipamento do jogad
   - Item recusado devolve `PASS` e a mão fica intacta.
 - O armor stand tem duas metades (`half=lower|upper`). O block entity fica na metade de baixo, mas as duas repassam o clique.
 - Sem o nosso mod, shift + clique não faz nada no stand (`PASS`), então não há conflito.
+
+**Mudança no Advanced Stands 2.0.0** (sondado em 2026-12-11, NeoForge 1.21.1; o `mods.toml` do jar ainda diz `1.0-SNAPSHOT`):
+- Continua sem capability, sem `Container` e sem itens no NBT. O block entity agora salva só `RepairProgress0..3`.
+- Colocar uma peça funciona clicando em qualquer altura, e cada peça vai para o slot dela. Num slot ocupado, a antiga volta para o jogador.
+- Mão vazia devolve **só a peça da altura clicada**, a partir da base: bota em 0,05, calça em 0,5, peitoral em 0,95 e capacete em 1,5. Os limites exatos de cada faixa não foram medidos.
+- Por isso o swap esvazia o armor stand clicando, pela face da frente (propriedade `facing`), nessas quatro alturas, rodada após rodada, até uma rodada não devolver nada. Isso também funciona na 1.0.0, que devolve tudo no primeiro clique.
+- Elytra e abóbora esculpida continuam recusadas. Os stands de ferramenta e de arma não mudaram.
 
 ## Design
 

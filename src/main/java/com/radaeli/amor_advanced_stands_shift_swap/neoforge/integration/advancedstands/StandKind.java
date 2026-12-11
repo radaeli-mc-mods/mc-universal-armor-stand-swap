@@ -1,6 +1,7 @@
-package com.radaeli.amor_advanced_stands_shift_swap.neoforge;
+package com.radaeli.amor_advanced_stands_shift_swap.neoforge.integration.advancedstands;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -48,5 +49,16 @@ public enum StandKind {
             }
         }
         return pos;
+    }
+
+    /** The side the stand faces (its {@code facing} property), where a player stands to click it. */
+    public static Direction front(BlockState state) {
+        for (Property<?> property : state.getProperties()) {
+            if ("facing".equals(property.getName()) && state.getValue(property) instanceof Direction direction
+                    && direction.getAxis().isHorizontal()) {
+                return direction;
+            }
+        }
+        return Direction.NORTH;
     }
 }

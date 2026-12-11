@@ -16,6 +16,6 @@ side="BOTH"
 
 [[dependencies.amor_advanced_stands_shift_swap_gametest]]
 modId="advancedstands"
-type="required"
+type="optional"
 ordering="AFTER"
 side="BOTH"

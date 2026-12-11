@@ -31,9 +31,16 @@ configurations {
 // Advanced Stands (and its Architectury dependency) are only loaded at runtime in dev and tests.
 // We never compile against them and never bundle them: drop the jars in libs/dev-mods (gitignored).
 // Override the folder with -PdevModsDir=<path>.
+// -PtestProfile=none runs the game without any optional mod (default: all, every jar in the folder).
 def devModsDir = file(providers.gradleProperty('devModsDir').getOrElse('libs/dev-mods'))
+def testProfile = providers.gradleProperty('testProfile').getOrElse('all')
+if (!(testProfile in ['all', 'none'])) {
+    throw new GradleException("Unknown testProfile '${testProfile}': use 'all' or 'none'")
+}
 dependencies {
-    localRuntime fileTree(dir: devModsDir, include: '*.jar')
+    if (testProfile == 'all') {
+        localRuntime fileTree(dir: devModsDir, include: '*.jar')
+    }
 }
 
 neoForge {
@@ -61,7 +68,7 @@ neoForge {
             loadedMods = [mods.getByName(mod_id)]
             programArgument '--nogui'
         }
-        // Headless GameTests against the real Advanced Stands jar. Exits with a failure code on any failed test.
+        // Headless GameTests (with the optional mods of the chosen testProfile). Exits non-zero on any failed test.
         gameTest {
             type = 'gameTestServer'
             gameDirectory = project.file('runs/gametest')

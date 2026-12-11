@@ -9,6 +9,9 @@ displayName="${mod_name}"
 authors="${mod_authors}"
 description='''${mod_description}'''
 
+[[accessTransformers]]
+file="META-INF/accesstransformer.cfg"
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"
@@ -23,7 +26,7 @@ versionRange="[${minecraft_version}]"
 ordering="NONE"
 side="BOTH"
 
-# Advanced Stands is never bundled nor compiled against. Without it this mod does nothing.
+# Advanced Stands is never bundled nor compiled against. Without it only the vanilla armor stand is handled.
 [[dependencies.${mod_id}]]
 modId="advancedstands"
 type="optional"

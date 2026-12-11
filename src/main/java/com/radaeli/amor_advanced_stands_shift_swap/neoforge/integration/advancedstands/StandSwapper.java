@@ -1,12 +1,11 @@
-package com.radaeli.amor_advanced_stands_shift_swap.neoforge;
+package com.radaeli.amor_advanced_stands_shift_swap.neoforge.integration.advancedstands;
 
 import com.mojang.authlib.GameProfile;
+import com.radaeli.amor_advanced_stands_shift_swap.neoforge.SwapRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -34,12 +33,10 @@ import java.util.UUID;
 public final class StandSwapper {
     private static final GameProfile PROXY_PROFILE =
             new GameProfile(UUID.fromString("6c0b8f5e-3a2d-4e7b-9a51-5d3f0c6a2b17"), "[AmorShiftSwap]");
-    /** The stands give back at most one item per click (the armor stand gives everything at once). */
-    private static final int MAX_EMPTYING_CLICKS = 16;
-
-    private static final EquipmentSlot[] ARMOR_SLOTS = {
-            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-    private static final EquipmentSlot[] HAND_SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
+    /** Rounds of emptying clicks; a stand gives back at most one item per spot and click. */
+    private static final int MAX_EMPTYING_ROUNDS = 8;
+    /** Heights, above the armor stand's base, of its boots, leggings, chestplate and helmet. */
+    private static final double[] ARMOR_HEIGHTS = {0.05, 0.5, 0.95, 1.5};
 
     private StandSwapper() {
     }
@@ -60,29 +57,34 @@ public final class StandSwapper {
         FakePlayer proxy = FakePlayerFactory.get(level, PROXY_PROFILE);
         proxy.moveTo(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
         proxy.getInventory().clearContent();
-        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        List<BlockHitResult> emptyingHits = emptyingHits(kind, level.getBlockState(pos), pos);
+        BlockHitResult hit = emptyingHits.get(0);
 
         List<ItemStack> incoming = new ArrayList<>();
         boolean changed = false;
         try {
-            // 1. Empty the stand.
-            for (int i = 0; i < MAX_EMPTYING_CLICKS; i++) {
-                InteractionResult result = click(level, pos, proxy, hit, ItemStack.EMPTY);
-                List<ItemStack> received = drain(proxy);
-                incoming.addAll(received);
-                if (!result.consumesAction() || received.isEmpty()) {
+            // 1. Empty the stand: click every spot an item can come out of, until a round brings nothing.
+            for (int round = 0; round < MAX_EMPTYING_ROUNDS; round++) {
+                boolean received = false;
+                for (BlockHitResult spot : emptyingHits) {
+                    click(level, proxy, spot, ItemStack.EMPTY);
+                    List<ItemStack> stacks = drain(proxy);
+                    received |= !stacks.isEmpty();
+                    incoming.addAll(stacks);
+                }
+                if (!received) {
                     break;
                 }
             }
             changed = !incoming.isEmpty();
 
             // 2. Hand the player's equipment to the stand, one item at a time.
-            for (EquipmentSlot slot : kind == StandKind.ARMOR ? ARMOR_SLOTS : HAND_SLOTS) {
+            for (EquipmentSlot slot : kind == StandKind.ARMOR ? SwapRules.ARMOR_SLOTS : SwapRules.HAND_SLOTS) {
                 ItemStack outgoing = player.getItemBySlot(slot);
                 if (outgoing.isEmpty()) {
                     continue;
                 }
-                click(level, pos, proxy, hit, outgoing.copy());
+                click(level, proxy, hit, outgoing.copy());
                 List<ItemStack> leftover = drain(proxy);
                 if (leftover.size() == 1 && ItemStack.matches(leftover.get(0), outgoing)) {
                     continue; // Rejected: it stays where it is.
@@ -98,19 +100,37 @@ public final class StandSwapper {
 
         // 3. Give everything that came out of the stand to the player.
         for (ItemStack stack : incoming) {
-            give(player, stack);
+            SwapRules.give(player, stack);
         }
         if (changed) {
-            player.inventoryMenu.broadcastChanges();
-            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_GENERIC.value(),
-                    SoundSource.PLAYERS, 1.0F, 1.0F);
+            SwapRules.finishSwap(player);
         }
         return changed;
     }
 
-    private static InteractionResult click(ServerLevel level, BlockPos pos, Player proxy, BlockHitResult hit, ItemStack held) {
+    private static InteractionResult click(ServerLevel level, Player proxy, BlockHitResult hit, ItemStack held) {
         proxy.setItemInHand(InteractionHand.MAIN_HAND, held);
-        return level.getBlockState(pos).useWithoutItem(level, proxy, hit);
+        return level.getBlockState(hit.getBlockPos()).useWithoutItem(level, proxy, hit);
+    }
+
+    /**
+     * Where to click to get items out. The armor stand gives back the piece at the height you click (older versions
+     * gave everything on any click), so it is clicked on its front at boots, leggings, chestplate and helmet height.
+     * The first spot is also used to put items in, which works at any height.
+     */
+    private static List<BlockHitResult> emptyingHits(StandKind kind, BlockState state, BlockPos pos) {
+        if (kind != StandKind.ARMOR) {
+            return List.of(new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false));
+        }
+        Direction front = StandKind.front(state);
+        List<BlockHitResult> hits = new ArrayList<>();
+        for (double height : ARMOR_HEIGHTS) {
+            BlockPos half = height < 1 ? pos : pos.above();
+            Vec3 location = Vec3.atBottomCenterOf(pos)
+                    .add(front.getStepX() * 0.5, height, front.getStepZ() * 0.5);
+            hits.add(new BlockHitResult(location, front, half, false));
+        }
+        return hits;
     }
 
     /** Removes and returns every stack in the proxy's inventory (hands, armor and storage). */
@@ -124,21 +144,5 @@ public final class StandSwapper {
             }
         }
         return stacks;
-    }
-
-    /** Equips the stack in its natural slot when that slot is free, otherwise stores it, otherwise drops it. */
-    private static void give(ServerPlayer player, ItemStack stack) {
-        EquipmentSlot slot = player.getEquipmentSlotForItem(stack);
-        if (slot.isArmor() && player.getItemBySlot(slot).isEmpty()) {
-            player.setItemSlot(slot, stack);
-            return;
-        }
-        if (slot == EquipmentSlot.MAINHAND && player.getMainHandItem().isEmpty()) {
-            player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-            return;
-        }
-        if (!player.getInventory().add(stack) || !stack.isEmpty()) {
-            player.drop(stack, false);
-        }
     }
 }

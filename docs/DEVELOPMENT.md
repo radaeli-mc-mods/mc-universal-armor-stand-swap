@@ -2,10 +2,12 @@
 
 ## Local setup
 
-Advanced Stands is never compiled against nor bundled. In development it is only loaded at runtime, from
-`libs/dev-mods/` (gitignored). Put these two jars there before running the client or the GameTests:
+The vanilla armor stand needs nothing extra. Advanced Stands is never compiled against nor bundled: in development it
+is only loaded at runtime, from `libs/dev-mods/` (gitignored). Put these two jars there before running the client or
+the GameTests:
 
-- Advanced Stands 1.0.0 for NeoForge 1.21.1
+- Advanced Stands 2.0.0 for NeoForge 1.21.1 (the suite also passes with 1.0.0: point `-PdevModsDir` at a folder
+  holding that jar to check)
 - Architectury 13.0.8 for NeoForge (required by Advanced Stands)
 
 Use `-PdevModsDir=<folder>` to load them from somewhere else. The build itself does not need them.
@@ -14,11 +16,16 @@ Use `-PdevModsDir=<folder>` to load them from somewhere else. The build itself d
 
 - Build: `gradlew.bat build`
 - Run client: `gradlew.bat runClient` (VS Code: `Amor Advanced Stands Shift Swap: Run NeoForge Client`)
-- GameTests: `gradlew.bat runGameTest` (VS Code: `Amor Advanced Stands Shift Swap: Run GameTests`). Headless, against
-  the real Advanced Stands jar; the task fails when any test fails. The tests live in `src/gametest` under their own
-  mod id and are never packaged.
+- GameTests: `gradlew.bat runGameTest` (VS Code: `Amor Advanced Stands Shift Swap: Run GameTests`). Headless, with
+  every jar in `libs/dev-mods` loaded (profile `all`): the vanilla suite plus the Advanced Stands suite against the real
+  jar. The task fails when any test fails.
+- GameTests without optional mods: `gradlew.bat runGameTest -PtestProfile=none` (VS Code: `... Run GameTests (no
+  optional mods)`). Only the vanilla suite runs, and it proves the mod loads and works without Advanced Stands.
 
-The design and the clean-room rules are in [PLAN.md](PLAN.md).
+The tests live in `src/gametest` under their own mod id and are never packaged. Run both profiles before a release.
+
+The design and the clean-room rules are in [PLAN.md](PLAN.md); the all-in-one roadmap is in
+[PRD-all-in-one.md](PRD-all-in-one.md).
 
 ## CI and releases
 

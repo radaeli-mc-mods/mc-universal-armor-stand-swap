@@ -1,0 +1,159 @@
+# PRD: Universal Armor Stands Swap (all-in-one)
+
+## Objetivo
+
+Shift + clique direito em qualquer stand troca o equipamento do jogador com o do stand. Isso vale para o armor stand vanilla em todas as versões suportadas. Vale também para os stands do Advanced Stands e, com o Curious Armor Stands, para os curios, onde esses mods existirem.
+
+O mod hoje é o **Amor Advanced Stands Shift Swap** (NeoForge 1.21.1, só Advanced Stands). Ele passa a se chamar **Universal Armor Stands Swap**.
+
+## Decisões fechadas
+
+| Tema | Decisão |
+|---|---|
+| Identidade | Nome **Universal Armor Stands Swap**, mod id `universal_armor_stands_swap`, pasta `universal-armor-stands-swap`. A troca acontece na fase 2. Nada foi publicado ainda, então mudar o id não quebra mundos. |
+| Arquitetura | A mesma do `vertical-trapdoors`: `shared/` + `targets/<minecraft>/<loader>/`, wrapper e Java por linha, `gradle/target-conventions.gradle`, `tools/check_jar.py` e `.github/mod-pipeline.json` cumulativo. |
+| Matriz final | 10 alvos: 1.20.1 Forge e Fabric · 1.21.1 NeoForge e Fabric · 26.1.2, 26.2 e 26.3 NeoForge e Fabric. |
+| Integrações por alvo | **Vanilla** em todos os alvos. **Advanced Stands** só onde ele publica: 1.21.1 NeoForge e Fabric, 1.20.1 Forge e Fabric. **Curious Armor Stands** só em 1.21.1 NeoForge e 1.20.1 Forge. |
+| Mãos no stand vanilla | Armadura sempre. Mãos principal e secundária só quando o stand mostra braços (`ShowArms`). |
+| Clean room | Continua valendo para o Advanced Stands (ARR): nenhuma classe importada, identificação por id de texto, jar só em runtime de dev, interação só pelo clique público (proxy `FakePlayer`). O Curious Armor Stands é LGPLv3: também não copiamos código dele e usamos só a **API pública do Curios**. |
+
+## Mapa de integrações e carregamento condicional
+
+O padrão vem do sophisticated-addon: um registro monta as integrações uma vez, e cada uma é criada só se o mod dela estiver carregado. Classes que tocam APIs opcionais ficam isoladas e nunca são carregadas quando o mod falta.
+
+```text
+shared/   SwapRules             regras puras: o que troca com o quê, recusas, entrega (equipar, depois inventário, depois drop)
+          StandIntegration      interface: matches(alvo) e swap(jogador, alvo)
+          IntegrationRegistry   holder lazy; vanilla sempre, as outras só atrás de isLoaded(...)
+targets/<mc>/<loader>/
+          VanillaArmorStandIntegration      entidade ArmorStand (todo alvo)
+          AdvancedStandsIntegration         bloco por id "advancedstands:*" + proxy FakePlayer (alvos com Advanced Stands)
+          CuriosArmorStandIntegration       API do Curios na entidade ArmorStand (1.21.1 NeoForge, 1.20.1 Forge)
+```
+
+| Integração | Gate em runtime | Dependência de build | Metadata |
+|---|---|---|---|
+| Vanilla | sempre | nenhuma | nenhuma |
+| Advanced Stands | `isLoaded("advancedstands")` | nenhuma (nem `compileOnly`). Jar só em `libs/dev-mods/<alvo>/` para runtime de dev e testes | `optional` |
+| Curios | `isLoaded("curios") && isLoaded("curious_armor_stands")` | `compileOnly` da API do Curios (Maven público). O Curious Armor Stands entra só em runtime de dev | `optional` para os dois |
+
+O mod id real do Curious Armor Stands é confirmado no jar antes da fase 4.
+
+**Perfis de teste por alvo** (como o `backendProfile` do sophisticated-addon): `none` (só vanilla), `advancedstands`, `curios` e `all`. O CI roda `none` e `all` em todo alvo que tiver integração. Assim ele prova que o mod sobe e funciona sem nenhum mod opcional.
+
+---
+
+## Fase 1: armor stand vanilla no projeto atual
+
+> **Status (2026-12-11): implementada; falta só a validação em jogo.** `build` verde. Com o Advanced Stands 2.0.0, `runGameTest` passa 26 testes no perfil `all` (13 do Advanced Stands e 13 vanilla) e 13 no perfil `none` (`-PtestProfile=none`). A mesma suíte também passa com o 1.0.0. Com o handler de entidade desligado, 9 testes vanilla falham. Os 4 que continuam passando verificam justamente que nada muda: clique normal, stand `Marker`, modo aventura e o registro de integrações. Na 2.0.0, o armor stand passou a devolver só a peça da altura clicada; isso exigiu mudar como o swap esvazia o stand (detalhes no [PLAN.md](PLAN.md)).
+
+O projeto continua de alvo único (NeoForge 1.21.1, mod id atual), sem lib de terceiros.
+
+**Escopo**
+1. Extrair a interface `StandIntegration` e o `IntegrationRegistry`. O código atual vira `AdvancedStandsIntegration`, criado só quando `advancedstands` estiver carregado.
+2. `VanillaArmorStandIntegration`, acionado por `PlayerInteractEvent.EntityInteractSpecific`. É o caminho de `ArmorStand#interactAt`, que precisa ser cancelado para o vanilla não pegar ou colocar uma peça no mesmo clique.
+   - Lê e escreve direto com `getItemBySlot` e `setItemSlot`. O vanilla não precisa de proxy.
+   - Troca a armadura sempre e as mãos só com `isShowArms()`.
+   - Respeita os **slots travados** (`DisabledSlots`, usados em mapas de aventura). A leitura é por um accessor declarado em access transformer, não por NBT, para continuar portável às 26.x.
+   - Ignora stands `Marker`, jogadores em modo espectador e stands que o jogador não pode usar (`mayBuild`).
+   - Item que não serve no slot (por exemplo `getEquipmentSlotForItem` diferente) fica com o jogador.
+   - Encantamento de **Maldição da Vinculação** não sai do jogador fora do criativo, igual ao vanilla.
+3. As regras comuns de entrega (equipar, depois inventário, depois drop) e o filtro de `BlockItem` na mão saem de `StandSwapper` para `SwapRules`. As duas integrações usam essas mesmas regras.
+4. Revalidar o comportamento black-box no **Advanced Stands 2.0.0**, a versão atual (os testes de hoje usam o 1.0.0), e atualizar o jar de dev. *(Feito: o esvaziamento do armor stand mudou e a suíte passa na 2.0.0 e na 1.0.0.)*
+
+**Game tests novos**: armadura completa ↔ completa; jogador ↔ stand vazio; mãos com e sem `ShowArms`; slot travado não troca; Maldição da Vinculação fica no jogador; sem agachar mantém o comportamento vanilla; stand `Marker` é ignorado; inventário cheio dropa sem perder item. Os 12 testes atuais do Advanced Stands continuam passando.
+
+**Aceite**: `build` e `runGameTest` verdes nos perfis `none` e `all`. Validação manual no cliente feita por você.
+
+---
+
+## Fase 2: arquitetura multiloader, só 1.21.1
+
+O objetivo é validar a arquitetura nova sem mudar a jogabilidade.
+
+**Escopo**
+1. Renomear para **Universal Armor Stands Swap** (`universal_armor_stands_swap`, pacote `com.radaeli.universalarmorstandsswap`) e mover a pasta.
+2. Montar a estrutura do `vertical-trapdoors`:
+   - `gradle.properties` de identidade na raiz e `gradle/target-conventions.gradle`;
+   - `targets/1.21.1/` com wrapper próprio e os módulos `neoforge` (ModDevGradle) e `fabric` (Loom);
+   - `tools/check_jar.py` e `.github/mod-pipeline.json` com os dois alvos.
+3. Mover para `shared/` o que não depende de loader: `SwapRules`, `StandIntegration`, `IntegrationRegistry` e a detecção por id de texto (`StandKind`). O código de `shared/` precisa compilar em **Java 17**, por causa da fase 3.
+4. Hooks por loader:
+   - **NeoForge**: `RightClickBlock`, `EntityInteractSpecific`, `FakePlayerFactory` e `ModList`.
+   - **Fabric**: `UseBlockCallback`, `UseEntityCallback`, `FakePlayer` da Fabric API e `FabricLoader.isModLoaded`. O equivalente ao access transformer é um access widener.
+5. Game tests nos dois loaders:
+   - **NeoForge**: a suíte atual, com o source set `gametest`.
+   - **Fabric**: `fabric-gametest-api-v1`, com os mesmos cenários.
+   - Os helpers de cenário vão para um módulo de teste compartilhado, para os casos não serem duplicados.
+6. Perfis de runtime por alvo e `libs/dev-mods/<minecraft>-<loader>/` para os jars do Advanced Stands e do Architectury de cada loader.
+7. Tasks do VS Code por alvo: Build, Run Client e Run GameTests, para NeoForge e Fabric.
+
+**Aceite**: dois alvos verdes (`neoforge-1.21.1` e `fabric-1.21.1`), com todos os testes das fases 0 e 1 passando nos dois, nos perfis `none` e `all`. `check_jar.py` confirma que cada jar não carrega classes de outro loader nem nenhum jar ou asset de terceiros.
+
+---
+
+## Fase 3: portar para 1.20.1 e estender o vanilla às 26.x
+
+**3A. 1.20.1, com vanilla e Advanced Stands nos dois loaders**
+- `targets/1.20.1/`, Java 17:
+  - **Forge**: ForgeGradle, reobf e refmap se houver Mixin;
+  - **Fabric**: Loom com `remapJar`.
+  - Pins iniciais seguem os do `vertical-trapdoors`.
+- Hooks Forge 1.20.1: `PlayerInteractEvent.RightClickBlock`, `EntityInteractSpecific`, `FakePlayerFactory` e `ModList`. A API de `InteractionResult` e de componentes de item de 1.20.1 entra nos pontos de diferença.
+- Sondar o comportamento do Advanced Stands 2.0.0 em Forge e Fabric 1.20.1 antes de ligar a integração. Não dá para presumir que é igual ao do 1.21.1.
+- Game tests: os mesmos cenários. Forge pelo GameTest server e Fabric pela `fabric-gametest-api`.
+
+**3B. 26.1.2, 26.2 e 26.3, só vanilla, NeoForge e Fabric**
+- Seis alvos novos, com Java 25 e wrappers por linha iguais aos do `vertical-trapdoors`. Não há integração com Advanced Stands nem com Curios.
+- As mudanças de API das 26.x são isoladas no módulo do alvo:
+  - persistência (`ValueOutput`);
+  - `ResourceLocation` e identificadores;
+  - assinaturas de interação.
+- Rodar os testes vanilla em cada alvo.
+
+**Aceite**: 10 alvos verdes no CI cumulativo. Os testes vanilla passam em todos, e os do Advanced Stands passam nos quatro alvos onde ele existe. As tasks do VS Code estão atualizadas para cada alvo.
+
+---
+
+## Fase 4: Curios no armor stand vanilla (1.21.1 NeoForge e 1.20.1 Forge)
+
+**Escopo**
+1. Sondar em runtime como o Curious Armor Stands registra os curios no `ArmorStand`:
+   - quais tipos de slot e quantos (a página fala em 8);
+   - se o inventário vem da API do Curios (`CuriosApi.getCuriosInventory`);
+   - como ele se comporta com shift + clique.
+2. `CuriosArmorStandIntegration`, só com a API do Curios:
+   - Para cada identificador de slot presente **nos dois** (jogador e stand), troca as pilhas por índice.
+   - Respeita `canEquip` e `canUnequip` do curio (por exemplo, maldições). Um curio que não pode sair ou entrar fica onde está.
+   - Um tipo de slot que só um dos lados tem não é tocado.
+   - Os curios recebidos que não couberem vão para o inventário e, se não houver espaço, são dropados.
+3. **Shift + clique troca armadura, mãos e todos os curios de uma vez**, num único clique e numa única entrega de itens.
+4. Diferenças de API por alvo:
+   - 1.21.1 usa `Optional`, 1.20.1 usa `LazyOptional`;
+   - os pacotes da API mudam entre as linhas.
+   - Cada alvo tem sua classe. `shared/` não importa nada do Curios.
+5. Perfis `curios` e `all` nesses dois alvos.
+
+**Game tests**: troca completa de curios; slot só de um lado é ignorado; `canUnequip` bloqueia; troca combinada armadura + curios; sem o Curious Armor Stands (só o Curios), nada acontece com curios; sem o Curios, o mod sobe normalmente.
+
+**Aceite**: os dois alvos verdes nos perfis `none`, `curios` e `all`. Os outros 8 alvos continuam verdes e não carregam nada do Curios.
+
+---
+
+## Gates em todas as fases
+
+- **Build e testes**: `build` limpo e GameTests do alvo nos perfis aplicáveis, com o CI cumulativo verde. Um teste novo só conta depois que uma mutação (desligar o handler) prova que ele falha.
+- **Jar de produção**: `check_jar.py` confere identidade, loader, Java, metadata, dependências opcionais e a ausência de classes, assets ou jars de terceiros.
+- **Tasks do VS Code**: cada alvo novo ganha Build, Run Client e Run GameTests.
+- **Validação em jogo**: feita por você, com o jar de cada alvo.
+- **Docs**: README atualizado na fase 2 (novo nome) e nas fases 3 e 4 (matriz e Curios). Sem página no `mod-docs`.
+
+## Riscos
+
+| Risco | Mitigação |
+|---|---|
+| O Advanced Stands 2.0.0 ou a versão Fabric muda o comportamento do clique | Sondagem black-box por alvo antes de ligar a integração. A integração fica desligada no alvo enquanto a sondagem não passar. |
+| `shared/` em Java 17 limita a API usada nas versões novas | O que diverge fica no módulo do alvo, como no `vertical-trapdoors`. |
+| O Curious Armor Stands usa tipos de slot próprios | A troca é por identificador comum aos dois lados, não por posição. |
+| Mods de claim bloqueiam o `FakePlayer` | O evento não reage a cancelamentos e o proxy só age depois das checagens do jogador real. |
+| Matriz de 10 alvos pesa no CI | Perfis `none` e `all` por alvo, e não a combinação de todos os perfis. |

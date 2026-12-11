@@ -20,6 +20,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -33,16 +35,19 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
+import static com.radaeli.amor_advanced_stands_shift_swap.gametest.TestSupport.*;
+
 /**
  * End-to-end tests against the real Advanced Stands jar. The stand is driven only through its public right-click
  * behaviour, and the swap is triggered through the real interaction path ({@code ServerPlayerGameMode#useItemOn}),
  * which fires {@code PlayerInteractEvent.RightClickBlock}.
  */
 @PrefixGameTestTemplate(false)
-public final class ShiftSwapTests {
+public final class AdvancedStandsTests {
     private static final String NS = ShiftSwapGameTestMod.MOD_ID;
     private static final String TEMPLATE = "empty";
-    private static final BlockPos STAND = new BlockPos(1, 1, 1);
+    /** Height, above the armor stand's base, where a click reaches its boots. */
+    private static final double BOOTS_HEIGHT = 0.05;
     private static final UUID PROXY_ID = UUID.fromString("6c0b8f5e-3a2d-4e7b-9a51-5d3f0c6a2b17");
 
     // ---------------------------------------------------------------- armor stand
@@ -125,6 +130,22 @@ public final class ShiftSwapTests {
     }
 
     @GameTest(templateNamespace = NS, template = TEMPLATE)
+    public static void armorStandFacingEastSwaps(GameTestHelper helper) {
+        BlockPos stand = placeStand(helper, "armor_stand_gold", Direction.EAST);
+        check(facing(helper, stand) == Direction.EAST,
+                "the stand does not face east: " + helper.getLevel().getBlockState(stand));
+        fill(helper, stand, Items.DIAMOND_HELMET, Items.DIAMOND_BOOTS);
+        ServerPlayer player = player(helper, "east");
+        wear(player, Items.AIR, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.AIR);
+
+        shiftClick(helper, player, stand);
+
+        assertWearing(player, Items.DIAMOND_HELMET, Items.AIR, Items.AIR, Items.DIAMOND_BOOTS);
+        assertStandHolds(helper, stand, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS);
+        helper.succeed();
+    }
+
+    @GameTest(templateNamespace = NS, template = TEMPLATE)
     public static void armorUpperHalfClickSwaps(GameTestHelper helper) {
         BlockPos stand = placeStand(helper, "armor_stand_copper");
         fill(helper, stand, Items.CHAINMAIL_HELMET);
@@ -201,7 +222,8 @@ public final class ShiftSwapTests {
         wear(player, Items.IRON_HELMET, Items.AIR, Items.AIR, Items.AIR);
 
         player.setShiftKeyDown(false);
-        use(helper, player, stand);
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                frontHit(stand, BOOTS_HEIGHT));
 
         // The stand's own empty-hand click hands its contents over; our swap does not run, so the helmet stays.
         assertWearing(player, Items.IRON_HELMET, Items.AIR, Items.AIR, Items.AIR);
@@ -245,11 +267,17 @@ public final class ShiftSwapTests {
 
     /** Places the stand like a player would (so the armor stand gets both halves) and returns its absolute position. */
     private static BlockPos placeStand(GameTestHelper helper, String path) {
+        return placeStand(helper, path, Direction.NORTH);
+    }
+
+    /** Places the stand as a player standing two blocks to the {@code side} would, so it faces that side. */
+    private static BlockPos placeStand(GameTestHelper helper, String path, Direction side) {
         helper.setBlock(STAND.below(), Blocks.STONE);
         helper.setBlock(STAND.south(), Blocks.STONE); // the tool stand hangs on a wall
         BlockPos pos = helper.absolutePos(STAND);
         FakePlayer placer = fake(helper, "placer");
-        placer.moveTo(Vec3.atCenterOf(pos.north(2)));
+        placer.moveTo(Vec3.atCenterOf(pos.relative(side, 2)));
+        placer.setYRot(side.getOpposite().toYRot());
         placer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(stand(path)));
         BlockHitResult hit = path.startsWith("tool")
                 ? new BlockHitResult(Vec3.atCenterOf(pos.south()).add(0, 0, -0.5), Direction.NORTH, pos.south(), false)
@@ -275,74 +303,29 @@ public final class ShiftSwapTests {
         FakePlayer reader = fake(helper, "reader");
         reader.getInventory().clearContent();
         List<Item> found = new ArrayList<>();
-        for (int i = 0; i < 16; i++) {
-            reader.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-            InteractionResult result = helper.getLevel().getBlockState(stand).useWithoutItem(helper.getLevel(), reader, hit(stand));
+        for (int round = 0; round < 8; round++) {
             int before = found.size();
-            for (int s = 0; s < reader.getInventory().getContainerSize(); s++) {
-                ItemStack stack = reader.getInventory().removeItemNoUpdate(s);
-                if (!stack.isEmpty()) {
-                    found.add(stack.getItem());
+            for (BlockHitResult spot : readSpots(helper, stand)) {
+                reader.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                helper.getLevel().getBlockState(spot.getBlockPos()).useWithoutItem(helper.getLevel(), reader, spot);
+                for (int s = 0; s < reader.getInventory().getContainerSize(); s++) {
+                    ItemStack stack = reader.getInventory().removeItemNoUpdate(s);
+                    if (!stack.isEmpty()) {
+                        found.add(stack.getItem());
+                    }
                 }
             }
-            if (!result.consumesAction() || found.size() == before) {
+            if (found.size() == before) {
                 break;
             }
         }
         check(sorted(found).equals(sorted(Arrays.asList(expected))), "stand holds " + found + ", expected " + Arrays.toString(expected));
     }
 
-    private static void assertWearing(ServerPlayer player, Item head, Item chest, Item legs, Item feet) {
-        Item[] expected = {head, chest, legs, feet};
-        EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-        for (int i = 0; i < slots.length; i++) {
-            ItemStack worn = player.getItemBySlot(slots[i]);
-            check(worn.is(expected[i]), slots[i] + " holds " + worn + ", expected " + expected[i]);
-        }
-    }
-
-    private static void assertInventoryEmpty(ServerPlayer player) {
-        assertInventoryHolds(player);
-    }
-
-    private static void assertInventoryHolds(ServerPlayer player, Item... expected) {
-        List<Item> found = new ArrayList<>();
-        for (ItemStack stack : player.getInventory().items) {
-            if (!stack.isEmpty()) {
-                found.add(stack.getItem());
-            }
-        }
-        check(sorted(found).equals(sorted(Arrays.asList(expected))), "inventory holds " + found + ", expected " + Arrays.toString(expected));
-    }
-
     /** The swap's proxy player must never keep an item. */
     private static void assertProxyEmpty(GameTestHelper helper) {
         FakePlayer proxy = FakePlayerFactory.get(helper.getLevel(), new GameProfile(PROXY_ID, "[AmorShiftSwap]"));
         check(proxy.getInventory().isEmpty(), "the proxy kept items");
-    }
-
-    private static List<String> sorted(List<Item> items) {
-        return items.stream().map(i -> BuiltInRegistries.ITEM.getKey(i).toString()).sorted(Comparator.naturalOrder()).toList();
-    }
-
-    private static void wear(ServerPlayer player, Item head, Item chest, Item legs, Item feet) {
-        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(head));
-        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(chest));
-        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(legs));
-        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(feet));
-    }
-
-    /** A survival test player standing two blocks in front of the stand. */
-    private static ServerPlayer player(GameTestHelper helper, String name) {
-        FakePlayer player = fake(helper, name);
-        player.getInventory().clearContent();
-        player.moveTo(Vec3.atCenterOf(helper.absolutePos(STAND).north(2)));
-        return player;
-    }
-
-    private static FakePlayer fake(GameTestHelper helper, String name) {
-        ServerLevel level = helper.getLevel();
-        return FakePlayerFactory.get(level, new GameProfile(UUID.nameUUIDFromBytes(("shift_swap_test_" + name).getBytes()), "t_" + name));
     }
 
     private static InteractionResult shiftClick(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
@@ -359,13 +342,44 @@ public final class ShiftSwapTests {
         return player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND, hit(pos));
     }
 
+    /**
+     * Where a player clicks to take items out. The armor stand gives back the piece at the clicked height (since
+     * Advanced Stands 2.0.0), so it is read on its front, which faces the test player (north), at each piece's height.
+     */
+    private static List<BlockHitResult> readSpots(GameTestHelper helper, BlockPos stand) {
+        if (!BuiltInRegistries.BLOCK.getKey(helper.getLevel().getBlockState(stand).getBlock()).getPath().startsWith("armor")) {
+            return List.of(hit(stand));
+        }
+        List<BlockHitResult> spots = new ArrayList<>();
+        Direction front = facing(helper, stand);
+        for (double height : new double[]{BOOTS_HEIGHT, 0.5, 0.95, 1.5}) {
+            spots.add(frontHit(stand, height, front));
+        }
+        return spots;
+    }
+
+    /** The stand's {@code facing} property, read by name only. */
+    private static Direction facing(GameTestHelper helper, BlockPos stand) {
+        BlockState state = helper.getLevel().getBlockState(stand);
+        for (Property<?> property : state.getProperties()) {
+            if ("facing".equals(property.getName()) && state.getValue(property) instanceof Direction direction) {
+                return direction;
+            }
+        }
+        throw new GameTestAssertException("the stand has no facing property: " + state);
+    }
+
+    private static BlockHitResult frontHit(BlockPos stand, double height) {
+        return frontHit(stand, height, Direction.NORTH);
+    }
+
+    private static BlockHitResult frontHit(BlockPos stand, double height, Direction front) {
+        Vec3 location = Vec3.atBottomCenterOf(stand).add(front.getStepX() * 0.5, height, front.getStepZ() * 0.5);
+        return new BlockHitResult(location, front, height < 1 ? stand : stand.above(), false);
+    }
+
     private static BlockHitResult hit(BlockPos pos) {
         return new BlockHitResult(Vec3.atCenterOf(pos), Direction.NORTH, pos, false);
     }
 
-    private static void check(boolean condition, String message) {
-        if (!condition) {
-            throw new GameTestAssertException(message);
-        }
-    }
 }
