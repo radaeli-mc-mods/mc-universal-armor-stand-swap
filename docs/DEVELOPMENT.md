@@ -19,18 +19,29 @@ libs/dev-mods/<minecraft>-<loader>/   optional mods for dev runtime and tests (g
 The 1.21.1 target builds with Gradle 9.4.0, Loom 1.15.5 and ModDevGradle 2.0.148: the Fabric Advanced Stands jar was
 built with Loom 1.14, and an older Loom refuses to remap it.
 
+The swap has two keys (`SwapAction`: `EQUIPMENT`, and `CURIOS` when that integration is installed), both shift by default and
+rebindable. The client reads them straight from the keyboard (`client/SwapKeyMappings`: the vanilla key map keeps one binding
+per key, and these share shift with sneaking) and tells the server with a small optional packet whenever they change
+(`SwapKeysPayload`, `SwapKeyReporter`); the server keeps the last report per player in `SwapKeys`, and a player it never heard
+from swaps when sneaking. Each integration declares the action it answers to (`StandIntegration#action`), and a click runs
+every integration whose key is held. The key mapping is registered by each loader's client entry point only
+(`NeoForgeClientEvents`, `UniversalArmorStandsSwapFabricClient`).
+
 Only `StandPlatform` is implemented per loader (is a mod loaded, give me a fake player). Everything else is plain
 Minecraft code, so nothing outside a loader module imports a NeoForge or Fabric class. Active targets: `1.21.1`
 NeoForge and Fabric.
 
 ## Local setup
 
-The vanilla armor stand needs nothing extra. Advanced Stands is never compiled against nor bundled: in development it
-is only loaded at runtime, from `libs/dev-mods/<minecraft>-<loader>/` (gitignored). Put these jars there before
-running the client or the GameTests with the optional mods:
+The vanilla armor stand needs nothing extra. Advanced Stands and Curious Armor Stands are never compiled against nor
+bundled: in development they are only loaded at runtime, from `libs/dev-mods/<minecraft>-<loader>/` (gitignored). Put
+these jars there before running the client or the GameTests with the optional mods:
 
 - `libs/dev-mods/1.21.1-neoforge/`: Advanced Stands 2.0.0 for NeoForge 1.21.1 (the suite also passes with 1.0.0:
   point `-PdevModsDir` at a folder holding that jar to check) and Architectury 13.0.8 for NeoForge.
+  Also `curious_armor_stands-8.0.1.jar` (CurseForge, "Curious Armor Stands" 8.0.1 for NeoForge 1.21.1). Curios itself is
+  not a jar here: it comes from its public Maven (`curios_version` in `targets/1.21.1/gradle.properties`), and the build
+  compiles against its public API only.
 - `libs/dev-mods/1.21.1-fabric/`: Advanced Stands 2.0.0 for Fabric 1.21.1 (CurseForge, "Advanced Stands MC 1.21.1 - 2.0.0
   Fabric") and Architectury 13.0.8 for Fabric (Modrinth). Advanced Stands needs Fabric Loader 0.19.2 or newer, so the dev
   runtime uses `fabric_loader_dev_version` while the mod declares the lower minimum.
@@ -46,6 +57,10 @@ Run them from `targets/<minecraft>/` with that folder's `gradlew.bat`, or use th
 - GameTests: `:neoforge:runGameTest` / `:fabric:runGametest`. Headless, with every jar of the target's dev-mods folder
   loaded (profile `all`): the vanilla suite plus the Advanced Stands suite against the real jar. The task fails when
   any test fails.
+- Test profiles (`-PtestProfile=`): `all` (default, everything available), `none`, `advancedstands`, `curios` (Curios and
+  Curious Armor Stands), `curiosonly` (Curios without Curious Armor Stands). Curios exists on NeoForge only, so on Fabric
+  `curios` and `curiosonly` run like `none`. `curios` runs the Curios suite, `curiosonly` checks that nothing about curios
+  happens without Curious Armor Stands.
 - GameTests without optional mods: add `-PtestProfile=none`. Only the vanilla suite runs, and it proves the mod loads
   and works without Advanced Stands. CI runs this profile, because the Advanced Stands jar cannot be committed.
 - Everything, from the repository root: `gradlew.bat verifyAll` (or `ci-neoforge-1.21.1` / `ci-fabric-1.21.1` for one

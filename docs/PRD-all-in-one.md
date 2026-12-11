@@ -127,6 +127,19 @@ O objetivo é validar a arquitetura nova sem mudar a jogabilidade.
 
 ## Fase 4: Curios no armor stand vanilla (1.21.1 NeoForge e 1.20.1 Forge)
 
+> **Status (2026-12-11): adiantada para o 1.21.1 NeoForge; falta o 1.20.1 Forge (fase 3) e a validação em jogo.** A sondagem do Curious Armor Stands 8.0.1 (jar de 1.21.1) mostrou:
+> - O mod é só dados e um handler de clique. `data/curious_armor_stands/curios/entities/slots.json` dá ao `minecraft:armor_stand` o tipo de slot `curio`, e o handler de `EntityInteractSpecific` equipa e retira curios **sem exigir shift**. O mod id é `curious_armor_stands` e o jar declara licença MIT.
+> - Ele guarda o que o stand mostra nos **slots cosméticos** (`getCosmeticStacks`) do tipo `curio`, não nos normais. A troca é entre os stacks normais do jogador e os cosméticos do stand.
+> - Os 7 slots extras (8 no total) vêm de um modificador permanente `curious_armor_stands:slots` (+7), aplicado só no primeiro clique normal. Como o shift + clique cancela o evento antes dele, a integração aplica o mesmo modificador (mesmo id) antes de trocar.
+> - O stand só tem o tipo `curio`, que aceita um curio de qualquer tipo (o `getItemStackSlots` do item só precisa ser não vazio), e o jogador tem um tipo por categoria (head, ring, necklace...). Por isso a troca **não é por tipo de slot em comum** (o desenho original, que foi descartado depois do teste em jogo com um Artifacts no slot `head`, que nunca era tocado): o stand devolve tudo o que guarda e recebe os curios de todos os tipos do jogador, nos 8 slots, e o que veio do stand vai para um slot livre e válido do jogador (o `curio` genérico primeiro) ou, se não houver, para o inventário e, se estiver cheio, para o chão. O que sobra além dos 8 slots fica com o jogador.
+> - Para o handler dele não pegar o shift + clique, o mod declara `ordering="BEFORE"` para `curious_armor_stands` e roda antes. Sem isso, 6 testes falham (mutação verificada).
+>
+> Desvios do desenho original:
+> - O clique agora roda **todas** as integrações que aceitam o alvo, e `swapBlock` e `swapEntity` retornam um booleano. O som e a sincronização acontecem uma vez só no `ShiftSwapHandler`. É assim que armadura, mãos e curios trocam num clique, com uma entrega só.
+> - O Curios tem de ser instalado com **NeoForge 21.1.265 ou mais novo** no runtime de dev (`neoforge_dev_version`); o mod continua declarando o mínimo 21.1.236.
+> - **Duas ações, dois keybinds** (pedido depois do teste em jogo): `SwapAction.EQUIPMENT` (armadura e mãos, e o Advanced Stands) e `SwapAction.CURIOS`, as duas com SHIFT esquerdo por padrão e remapeáveis. O keybind de curios só é registrado quando a integração de Curios está instalada. O cliente lê as teclas direto do teclado (o mapa de teclas do vanilla guarda um bind por tecla, e esses dividem o shift com o agachar) e avisa o servidor, por um pacote opcional, a cada mudança. O servidor guarda o último estado por jogador; quem nunca avisou (cliente sem o mod) troca agachado, como antes. Verificado no NeoForge; o Fabric repassa o estado da tecla aos outros binds da mesma tecla e **não foi testado em jogo**.
+> - O perfil de teste ganhou os valores `advancedstands`, `curios` (Curios + Curious Armor Stands), `curiosonly` e `all`. O Curios vem do Maven público (só a API para compilar); o jar do Curious Armor Stands fica em `libs/dev-mods/1.21.1-neoforge/`. O CI continua só com `none`.
+
 **Escopo**
 1. Sondar em runtime como o Curious Armor Stands registra os curios no `ArmorStand`:
    - quais tipos de slot e quantos (a página fala em 8);

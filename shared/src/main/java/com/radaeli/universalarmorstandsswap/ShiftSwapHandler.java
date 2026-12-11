@@ -21,34 +21,42 @@ public final class ShiftSwapHandler {
 
     /** @return {@code true} when a stand integration took the click on this block. */
     public static boolean onUseBlock(Player player, InteractionHand hand, Level level, BlockPos pos) {
-        if (!SwapRules.wantsSwap(player, hand)) {
-            return false;
-        }
         BlockState state = level.getBlockState(pos);
+        boolean handled = false;
+        boolean changed = false;
         for (StandIntegration integration : IntegrationRegistry.installed()) {
-            if (integration.handlesBlock(state)) {
+            if (SwapRules.wantsSwap(player, hand, integration.action()) && integration.handlesBlock(state)) {
+                handled = true;
                 if (player instanceof ServerPlayer serverPlayer) {
-                    integration.swapBlock(serverPlayer, pos);
+                    changed |= integration.swapBlock(serverPlayer, pos);
                 }
-                return true;
             }
         }
-        return false;
+        return finish(player, handled, changed);
     }
 
-    /** @return {@code true} when a stand integration took the click on this entity. */
+    /**
+     * @return {@code true} when a stand integration took the click on this entity. Every integration whose key is held
+     *         and that handles it runs, so one click can swap the armor stand's equipment and its curios together.
+     */
     public static boolean onUseEntity(Player player, InteractionHand hand, Entity target) {
-        if (!SwapRules.wantsSwap(player, hand)) {
-            return false;
-        }
+        boolean handled = false;
+        boolean changed = false;
         for (StandIntegration integration : IntegrationRegistry.installed()) {
-            if (integration.handlesEntity(player, target)) {
+            if (SwapRules.wantsSwap(player, hand, integration.action()) && integration.handlesEntity(player, target)) {
+                handled = true;
                 if (player instanceof ServerPlayer serverPlayer) {
-                    integration.swapEntity(serverPlayer, target);
+                    changed |= integration.swapEntity(serverPlayer, target);
                 }
-                return true;
             }
         }
-        return false;
+        return finish(player, handled, changed);
+    }
+
+    private static boolean finish(Player player, boolean handled, boolean changed) {
+        if (changed && player instanceof ServerPlayer serverPlayer) {
+            SwapRules.finishSwap(serverPlayer);
+        }
+        return handled;
     }
 }

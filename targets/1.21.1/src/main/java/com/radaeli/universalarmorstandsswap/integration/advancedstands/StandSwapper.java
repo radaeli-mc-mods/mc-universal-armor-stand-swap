@@ -107,9 +107,6 @@ public final class StandSwapper {
         for (ItemStack stack : incoming) {
             SwapRules.give(player, stack);
         }
-        if (changed) {
-            SwapRules.finishSwap(player);
-        }
         return changed;
     }
 

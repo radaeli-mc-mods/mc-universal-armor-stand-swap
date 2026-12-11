@@ -18,8 +18,11 @@ from pathlib import Path
 PACKAGE = "com/radaeli/universalarmorstandsswap"
 ACCESS_FILE = "universal_armor_stands_swap.accesswidener"
 
-# Mods we integrate with without ever shipping a byte of them (Advanced Stands is all-rights-reserved).
-THIRD_PARTY_MARKERS = ("curios", "curious", "architectury")
+# Mods we integrate with without ever shipping a byte of them (Advanced Stands is all-rights-reserved). These are the
+# packages and ids of the other mods: our own Curios integration class lives under our package and is allowed.
+THIRD_PARTY_MARKERS = ("theillusivec4", "curiousarmorstands", "curious_armor_stands", "architectury")
+# Our own Curios integration: it exists on NeoForge 1.21.1 only, where Curios and Curious Armor Stands do.
+CURIOS_INTEGRATION = "integration/curios/CuriosArmorStandIntegration"
 # Development-only GameTests must never reach the production jar.
 TEST_MARKERS = ("gametest", "/structure/", "org/junit/")
 
@@ -63,6 +66,13 @@ def check_toml_loader(jar: zipfile.ZipFile, args, toml_path: str, dep_type: str,
         fail("Advanced Stands must be declared as an optional dependency")
 
 
+def check_curios_metadata(toml: str) -> None:
+    """Curios and Curious Armor Stands are optional on the loaders that have them, never required."""
+    for mod in ("curios", "curious_armor_stands"):
+        if not re.search(rf'modId="{mod}"\s*\n(?:type="optional"|mandatory=false)', toml):
+            fail(f"{mod} must be declared as an optional dependency")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--jar", required=True, type=Path)
@@ -89,6 +99,7 @@ def main() -> None:
             access_file = "META-INF/accesstransformer.cfg"
             if f'file="{access_file}"' not in read_text(jar, toml_path):
                 fail("NeoForge metadata does not declare the access transformer")
+            check_curios_metadata(read_text(jar, toml_path))
             forbidden_loader_paths = ("/fabric/", "/forge/")
         elif args.loader == "forge":
             toml_path = "META-INF/mods.toml"
@@ -136,9 +147,18 @@ def main() -> None:
         # Code common to every loader must be in the jar.
         for common in ("SwapRules", "ShiftSwapHandler", "StandPlatform", "Integrations",
                        "integration/IntegrationRegistry", "integration/vanilla/VanillaArmorStandIntegration",
-                       "integration/advancedstands/AdvancedStandsIntegration"):
+                       "integration/advancedstands/AdvancedStandsIntegration", "SwapAction", "SwapKeys",
+                       "network/SwapKeysPayload", "client/SwapKeyMappings", "client/SwapKeyReporter"):
             if f"{PACKAGE}/{common}.class" not in names:
                 fail(f"missing common class {common}")
+
+        # Curios exists on NeoForge 1.21.1 only; nowhere else the jar may carry its integration, or mention it.
+        has_curios_class = f"{PACKAGE}/{CURIOS_INTEGRATION}.class" in names
+        wants_curios = args.loader == "neoforge" and args.minecraft_version == "1.21.1"
+        if wants_curios and not has_curios_class:
+            fail(f"missing {args.loader} Curios integration class {CURIOS_INTEGRATION}")
+        if not wants_curios and any("curios" in name.lower() for name in names):
+            fail("only NeoForge 1.21.1 carries the Curios integration")
 
         lowered = [name.lower() for name in names]
         if any(path in f"/{name}" for path in forbidden_loader_paths for name in lowered):
@@ -160,7 +180,8 @@ def main() -> None:
         for name in sorted(lowered):
             if name.endswith("/"):
                 continue
-            if not name.startswith((PACKAGE, "meta-inf/", "pack.mcmeta", "fabric.mod.json", ACCESS_FILE.lower())):
+            if not name.startswith((PACKAGE, f"assets/{args.mod_id}/", "meta-inf/", "pack.mcmeta", "fabric.mod.json",
+                                    ACCESS_FILE.lower())):
                 fail(f"unexpected entry outside the mod's own package: {name}")
             if any(marker in name for marker in THIRD_PARTY_MARKERS + TEST_MARKERS):
                 fail(f"artifact contains a third-party or test entry: {name}")

@@ -27,7 +27,7 @@ public final class AdvancedStandsIntegration implements StandIntegration {
     }
 
     @Override
-    public void swapBlock(ServerPlayer player, BlockPos pos) {
-        swapper.swap(player, pos);
+    public boolean swapBlock(ServerPlayer player, BlockPos pos) {
+        return swapper.swap(player, pos);
     }
 }

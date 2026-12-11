@@ -21,10 +21,11 @@ public final class SwapRules {
     }
 
     /**
-     * Sneaking with the main hand. A block in hand is left alone, so sneak-placing blocks against a stand still works.
+     * The main hand clicking while the player holds the key of {@code action} (sneak, unless they rebound it). A block in
+     * hand is left alone, so placing blocks against a stand still works.
      */
-    public static boolean wantsSwap(Player player, InteractionHand hand) {
-        if (hand != InteractionHand.MAIN_HAND || !player.isSecondaryUseActive() || player.isSpectator()) {
+    public static boolean wantsSwap(Player player, InteractionHand hand, SwapAction action) {
+        if (hand != InteractionHand.MAIN_HAND || player.isSpectator() || !SwapKeys.isHeld(player, action)) {
             return false;
         }
         ItemStack held = player.getMainHandItem();

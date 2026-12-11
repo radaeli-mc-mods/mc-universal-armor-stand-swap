@@ -18,7 +18,8 @@ import java.util.function.Consumer;
  * {@code (GameTestHelper)} method becomes one test. The loader's entry point only has to hand the result to its own
  * registry (a {@code @GameTestGenerator} method).
  *
- * <p>The Advanced Stands scenarios are only added when that mod is loaded, which is what the test profiles do.
+ * <p>The Advanced Stands scenarios are only added when that mod is loaded, which is what the test profiles do; the
+ * loader adds its own (Curios) the same way.
  */
 public final class ScenarioSuite {
     /** The mod id of the development-only test mod, also the namespace of the empty 3x3x3 structure. */
@@ -31,12 +32,18 @@ public final class ScenarioSuite {
     }
 
     public static Collection<TestFunction> create(GameTestPlatform platform) {
+        return create(platform, List.of());
+    }
+
+    /** {@code loaderScenarios} are the scenario classes only this loader can run (the Curios ones, on NeoForge). */
+    public static Collection<TestFunction> create(GameTestPlatform platform, List<Class<?>> loaderScenarios) {
         TestSupport.install(platform);
         List<Class<?>> scenarios = new ArrayList<>();
         scenarios.add(VanillaScenarios.class);
         if (platform.isModLoaded("advancedstands")) {
             scenarios.add(AdvancedStandsScenarios.class);
         }
+        scenarios.addAll(loaderScenarios);
         List<TestFunction> tests = new ArrayList<>();
         for (Class<?> scenario : scenarios) {
             Arrays.stream(scenario.getDeclaredMethods())

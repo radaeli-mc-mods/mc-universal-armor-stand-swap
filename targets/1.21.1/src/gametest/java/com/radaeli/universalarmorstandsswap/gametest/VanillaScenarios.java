@@ -30,9 +30,6 @@ import static com.radaeli.universalarmorstandsswap.gametest.TestSupport.*;
  * entity-click hook first, then {@code ArmorStand#interactAt} if nobody took the click.
  */
 public final class VanillaScenarios {
-    /** Chest height, where a plain empty-hand click takes the chestplate. */
-    private static final Vec3 CHEST_HIT = new Vec3(0, 1.1, 0);
-
     public static void fullSetSwapsWithFullSet(GameTestHelper helper) {
         ArmorStand stand = stand(helper);
         dress(stand, Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS);
@@ -223,23 +220,55 @@ public final class VanillaScenarios {
         helper.succeed();
     }
 
+    /** The keys are the client's: with only the equipment key held, a plain click (no sneaking) swaps the armor. */
+    public static void theEquipmentKeyAloneSwapsWithoutSneaking(GameTestHelper helper) {
+        ArmorStand stand = stand(helper);
+        dress(stand, Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS);
+        ServerPlayer player = player(helper, "v_key_on");
+        wear(player, Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS);
+        holding(player, true, false);
+
+        check(click(player, stand, false) == InteractionResult.SUCCESS, "the click with the key held was not handled");
+
+        assertWearing(player, Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS);
+        assertStandWears(stand, Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS);
+        helper.succeed();
+    }
+
+    /** Once the client reports its keys, sneaking means nothing: a player who rebound the key and does not hold it. */
+    public static void sneakingWithoutTheKeyHeldDoesNotSwap(GameTestHelper helper) {
+        ArmorStand stand = stand(helper);
+        dress(stand, Items.DIAMOND_HELMET, Items.AIR, Items.AIR, Items.AIR);
+        ServerPlayer player = player(helper, "v_key_off");
+        wear(player, Items.IRON_HELMET, Items.AIR, Items.AIR, Items.AIR);
+        holding(player, false, false);
+
+        click(player, stand, true);
+
+        assertWearing(player, Items.IRON_HELMET, Items.AIR, Items.AIR, Items.AIR);
+        assertStandWears(stand, Items.DIAMOND_HELMET, Items.AIR, Items.AIR, Items.AIR);
+        helper.succeed();
+    }
+
     public static void onlyLoadedIntegrationsAreInstalled(GameTestHelper helper) {
         List<String> ids = IntegrationRegistry.installed().stream().map(StandIntegration::id).toList();
-        List<String> expected = platform().isModLoaded("advancedstands")
-                ? List.of("minecraft", "advancedstands")
-                : List.of("minecraft");
+        List<String> expected = new java.util.ArrayList<>(List.of("minecraft"));
+        if (platform().isModLoaded("advancedstands")) {
+            expected.add("advancedstands");
+        }
+        if (platform().isModLoaded("curios") && platform().isModLoaded("curious_armor_stands")) {
+            expected.add("curios");
+        }
         check(ids.equals(expected), "installed integrations " + ids + ", expected " + expected);
+        // Only the Curios integration has a key of its own: the others swap with the equipment key.
+        for (StandIntegration integration : IntegrationRegistry.installed()) {
+            check((integration.action() == com.radaeli.universalarmorstandsswap.SwapAction.CURIOS) == integration.id().equals("curios"),
+                    integration.id() + " uses the " + integration.action() + " key");
+        }
         helper.succeed();
     }
 
     // ---------------------------------------------------------------- helpers
-
-    /** A floating stand in the middle of the template, facing the player. */
-    private static ArmorStand stand(GameTestHelper helper) {
-        ArmorStand stand = helper.spawn(EntityType.ARMOR_STAND, STAND);
-        stand.setNoGravity(true);
-        return stand;
-    }
 
     private static void dress(ArmorStand stand, Item head, Item chest, Item legs, Item feet) {
         stand.setItemSlot(EquipmentSlot.HEAD, new ItemStack(head));
@@ -254,21 +283,6 @@ public final class VanillaScenarios {
         for (int i = 0; i < slots.length; i++) {
             ItemStack worn = stand.getItemBySlot(slots[i]);
             check(worn.is(expected[i]), "stand " + slots[i] + " holds " + worn + ", expected " + expected[i]);
-        }
-    }
-
-    private static InteractionResult shiftClick(ServerPlayer player, ArmorStand stand) {
-        return click(player, stand, true);
-    }
-
-    /** Mirrors the server's handling of an "interact at" packet. */
-    private static InteractionResult click(ServerPlayer player, ArmorStand stand, boolean sneaking) {
-        player.setShiftKeyDown(sneaking);
-        try {
-            InteractionResult hooked = platform().interactEntityAt(player, stand, CHEST_HIT, InteractionHand.MAIN_HAND);
-            return hooked != null ? hooked : stand.interactAt(player, CHEST_HIT, InteractionHand.MAIN_HAND);
-        } finally {
-            player.setShiftKeyDown(false);
         }
     }
 }

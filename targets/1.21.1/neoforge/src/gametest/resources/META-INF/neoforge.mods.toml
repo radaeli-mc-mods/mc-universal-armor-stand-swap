@@ -19,3 +19,15 @@ modId="advancedstands"
 type="optional"
 ordering="AFTER"
 side="BOTH"
+
+[[dependencies.universal_armor_stands_swap_gametest]]
+modId="curios"
+type="optional"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.universal_armor_stands_swap_gametest]]
+modId="curious_armor_stands"
+type="optional"
+ordering="AFTER"
+side="BOTH"

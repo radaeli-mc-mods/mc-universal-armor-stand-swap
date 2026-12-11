@@ -14,8 +14,15 @@ import java.util.function.Supplier;
  * been discovered.
  */
 public final class IntegrationRegistry {
-    /** An integration that exists only while {@code modId} is loaded. */
-    public record Optional(String modId, Supplier<StandIntegration> factory) {
+    /** An integration that exists only while every mod in {@code modIds} is loaded. */
+    public record Optional(List<String> modIds, Supplier<StandIntegration> factory) {
+        public Optional {
+            modIds = List.copyOf(modIds);
+        }
+
+        public Optional(String modId, Supplier<StandIntegration> factory) {
+            this(List.of(modId), factory);
+        }
     }
 
     private static volatile Holder holder;
@@ -58,7 +65,7 @@ public final class IntegrationRegistry {
                         List<StandIntegration> built = new ArrayList<>();
                         built.add(always);
                         for (Optional entry : optional) {
-                            if (platform.isModLoaded(entry.modId())) {
+                            if (entry.modIds().stream().allMatch(platform::isModLoaded)) {
                                 built.add(entry.factory().get());
                             }
                         }

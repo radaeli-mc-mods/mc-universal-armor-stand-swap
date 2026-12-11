@@ -33,7 +33,7 @@ public final class VanillaArmorStandIntegration implements StandIntegration {
     }
 
     @Override
-    public void swapEntity(ServerPlayer player, Entity entity) {
+    public boolean swapEntity(ServerPlayer player, Entity entity) {
         ArmorStand stand = (ArmorStand) entity;
         boolean changed = false;
         for (EquipmentSlot slot : SwapRules.ARMOR_SLOTS) {
@@ -44,9 +44,7 @@ public final class VanillaArmorStandIntegration implements StandIntegration {
                 changed |= swapSlot(player, stand, slot);
             }
         }
-        if (changed) {
-            SwapRules.finishSwap(player);
-        }
+        return changed;
     }
 
     private static boolean swapSlot(ServerPlayer player, ArmorStand stand, EquipmentSlot slot) {

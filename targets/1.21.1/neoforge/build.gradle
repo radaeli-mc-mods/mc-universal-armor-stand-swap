@@ -21,12 +21,26 @@ configurations {
     gametestRuntimeClasspath.extendsFrom localRuntime
 }
 
+repositories {
+    maven {
+        name = 'Curios'
+        url = 'https://maven.theillusivec4.top/'
+        content { includeGroup 'top.theillusivec4.curios' }
+    }
+}
+
 dependencies {
+    // Only the public API, and only to compile: the game gets the real Curios at runtime when the profile asks for it.
+    compileOnly "top.theillusivec4.curios:curios-neoforge:${curiosVersion}:api"
+    gametestCompileOnly "top.theillusivec4.curios:curios-neoforge:${curiosVersion}:api"
     localRuntime devModJars
+    if (withCuriosApi) {
+        localRuntime "top.theillusivec4.curios:curios-neoforge:${curiosVersion}"
+    }
 }
 
 neoForge {
-    version = neoforgeVersion
+    version = neoforgeDevVersion
     addModdingDependenciesTo sourceSets.gametest
 
     mods {

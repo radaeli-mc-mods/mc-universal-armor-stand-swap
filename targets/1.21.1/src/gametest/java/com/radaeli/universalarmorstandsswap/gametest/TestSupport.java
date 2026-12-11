@@ -1,13 +1,18 @@
 package com.radaeli.universalarmorstandsswap.gametest;
 
 import com.mojang.authlib.GameProfile;
+import com.radaeli.universalarmorstandsswap.SwapKeys;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -20,6 +25,9 @@ import java.util.UUID;
 
 /** Players and assertions shared by every test class. */
 final class TestSupport {
+    /** Chest height, where a plain empty-hand click takes the chestplate. */
+    static final Vec3 CHEST_HIT = new Vec3(0, 1.1, 0);
+
     /** Where the stand under test goes, inside the 3x3x3 empty template. */
     static final BlockPos STAND = new BlockPos(1, 1, 1);
 
@@ -82,14 +90,44 @@ final class TestSupport {
         return player;
     }
 
+    /** A fake player the server has heard nothing from about the keys, so sneaking decides, as with the default keys. */
     static ServerPlayer fake(GameTestHelper helper, String name) {
         ServerLevel level = helper.getLevel();
-        return platform().fakePlayer(level, new GameProfile(UUID.nameUUIDFromBytes(("shift_swap_test_" + name).getBytes()), "t_" + name));
+        ServerPlayer player = platform().fakePlayer(level, new GameProfile(UUID.nameUUIDFromBytes(("shift_swap_test_" + name).getBytes()), "t_" + name));
+        SwapKeys.forget(player.getUUID());
+        return player;
+    }
+
+    /** What the client of this player reports: which swap keys it holds. A click then needs no sneaking. */
+    static void holding(ServerPlayer player, boolean equipmentKey, boolean curiosKey) {
+        SwapKeys.report(player.getUUID(), equipmentKey, curiosKey);
     }
 
     static void check(boolean condition, String message) {
         if (!condition) {
             throw new GameTestAssertException(message);
+        }
+    }
+
+    /** A floating stand in the middle of the template, facing the player. */
+    static ArmorStand stand(GameTestHelper helper) {
+        ArmorStand stand = helper.spawn(EntityType.ARMOR_STAND, STAND);
+        stand.setNoGravity(true);
+        return stand;
+    }
+
+    static InteractionResult shiftClick(ServerPlayer player, ArmorStand stand) {
+        return click(player, stand, true);
+    }
+
+    /** Mirrors the server's handling of an "interact at" packet: the loader's hook first, then the stand's own click. */
+    static InteractionResult click(ServerPlayer player, ArmorStand stand, boolean sneaking) {
+        player.setShiftKeyDown(sneaking);
+        try {
+            InteractionResult hooked = platform().interactEntityAt(player, stand, CHEST_HIT, InteractionHand.MAIN_HAND);
+            return hooked != null ? hooked : stand.interactAt(player, CHEST_HIT, InteractionHand.MAIN_HAND);
+        } finally {
+            player.setShiftKeyDown(false);
         }
     }
 }

@@ -1,9 +1,11 @@
 package com.radaeli.universalarmorstandsswap.neoforge;
 
 import com.radaeli.universalarmorstandsswap.ShiftSwapHandler;
+import com.radaeli.universalarmorstandsswap.SwapKeys;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
@@ -14,6 +16,11 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 @EventBusSubscriber(modid = UniversalArmorStandsSwapNeoForge.MOD_ID)
 public final class ShiftSwapEvents {
     private ShiftSwapEvents() {
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        SwapKeys.forget(event.getEntity().getUUID());
     }
 
     @SubscribeEvent

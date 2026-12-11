@@ -8,7 +8,8 @@
   "license": "${mod_license}",
   "environment": "*",
   "entrypoints": {
-    "main": ["com.radaeli.universalarmorstandsswap.fabric.UniversalArmorStandsSwapFabric"]
+    "main": ["com.radaeli.universalarmorstandsswap.fabric.UniversalArmorStandsSwapFabric"],
+    "client": ["com.radaeli.universalarmorstandsswap.fabric.UniversalArmorStandsSwapFabricClient"]
   },
   "accessWidener": "universal_armor_stands_swap.accesswidener",
   "depends": {

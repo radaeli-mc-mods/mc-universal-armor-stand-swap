@@ -17,6 +17,7 @@ ext.minecraftVersion = targetProps.getProperty('minecraft_version')
 def targetJavaVersion = targetProps.getProperty('java_version') as int
 ext.javaVersion = targetJavaVersion
 ext.neoforgeVersion = targetProps.getProperty('neoforge_version', '')
+ext.neoforgeDevVersion = targetProps.getProperty('neoforge_dev_version', neoforgeVersion)
 ext.neoforgeLoaderVersionRange = targetProps.getProperty('neoforge_loader_version_range', '')
 ext.fabricLoaderVersion = targetProps.getProperty('fabric_loader_version', '')
 ext.fabricLoaderDevVersion = targetProps.getProperty('fabric_loader_dev_version', fabricLoaderVersion)
@@ -74,16 +75,34 @@ tasks.named('processResources').configure {
     }
 }
 
-// Optional mods (Advanced Stands, and its Architectury) are only ever loaded at runtime in dev and in the GameTests.
-// We never compile against them and never bundle them: drop the jars in libs/dev-mods/<minecraft>-<loader>/ (gitignored).
-//   -PtestProfile=none  runs the game without any optional mod
-//   -PtestProfile=all   (default) loads every jar in the folder
-//   -PdevModsDir=<path> loads them from somewhere else
+// Optional mods are only ever loaded at runtime in dev and in the GameTests. We never bundle them, and the only one we
+// compile against is the public Curios API (NeoForge 1.21.1). The jars that are not on a public Maven go in
+// libs/dev-mods/<minecraft>-<loader>/ (gitignored):
+//   Advanced Stands (all-rights-reserved) and its Architectury   -> "Advanced Stands*.jar", "architectury*.jar"
+//   Curious Armor Stands                                         -> "curious_armor_stands*.jar"
+// Curios itself comes from its Maven. Choose what the game runs with:
+//   -PtestProfile=none            no optional mod: the vanilla armor stand only
+//   -PtestProfile=advancedstands  Advanced Stands
+//   -PtestProfile=curios          Curios + Curious Armor Stands
+//   -PtestProfile=curiosonly      Curios without Curious Armor Stands
+//   -PtestProfile=all             everything available (default)
+//   -PdevModsDir=<path>           loads the jars from somewhere else
 def profile = providers.gradleProperty('testProfile').getOrElse('all')
-if (!(profile in ['all', 'none'])) {
-    throw new GradleException("Unknown testProfile '${profile}': use 'all' or 'none'")
+if (!(profile in ['all', 'none', 'advancedstands', 'curios', 'curiosonly'])) {
+    throw new GradleException("Unknown testProfile '${profile}': use all, none, advancedstands, curios or curiosonly")
 }
 ext.testProfile = profile
+ext.withAdvancedStands = profile in ['all', 'advancedstands']
+ext.withCuriousArmorStands = profile in ['all', 'curios']
+ext.withCuriosApi = profile in ['all', 'curios', 'curiosonly']
+ext.curiosVersion = targetProps.getProperty('curios_version', '')
 ext.devModsDir = rootProject.file(providers.gradleProperty('devModsDir')
         .getOrElse("../../libs/dev-mods/${minecraftVersion}-${project.name}"))
-ext.devModJars = profile == 'all' ? fileTree(dir: devModsDir, include: '*.jar') : files()
+def devJarPatterns = []
+if (withAdvancedStands) {
+    devJarPatterns += ['Advanced Stands*.jar', 'architectury*.jar']
+}
+if (withCuriousArmorStands) {
+    devJarPatterns += ['curious_armor_stands*.jar']
+}
+ext.devModJars = files(devJarPatterns.collect { fileTree(dir: devModsDir, include: it) })
