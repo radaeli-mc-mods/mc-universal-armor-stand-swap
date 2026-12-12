@@ -3,6 +3,7 @@ package com.radaeli.universalarmorstandsswap.integration.advancedstands;
 import com.mojang.authlib.GameProfile;
 import com.radaeli.universalarmorstandsswap.StandPlatform;
 import com.radaeli.universalarmorstandsswap.SwapRules;
+import com.radaeli.universalarmorstandsswap.TargetSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -26,7 +27,7 @@ import java.util.UUID;
  *
  * <p>The stands expose no inventory API, only their right-click behaviour. So every interaction with the stand goes
  * through a private proxy (the loader's fake player): we put one item in its hand, click the stand the way a player would
- * ({@link BlockState#useWithoutItem}) and collect whatever ends up in the proxy's inventory. Nothing that leaves the
+ * ({@link TargetSupport#useBlock}) and collect whatever ends up in the proxy's inventory. Nothing that leaves the
  * proxy is ever discarded: it all goes back to the real player.
  */
 public final class StandSwapper {
@@ -112,7 +113,7 @@ public final class StandSwapper {
 
     private static InteractionResult click(ServerLevel level, Player proxy, BlockHitResult hit, ItemStack held) {
         proxy.setItemInHand(InteractionHand.MAIN_HAND, held);
-        return level.getBlockState(hit.getBlockPos()).useWithoutItem(level, proxy, hit);
+        return TargetSupport.useBlock(level.getBlockState(hit.getBlockPos()), level, proxy, hit);
     }
 
     /**

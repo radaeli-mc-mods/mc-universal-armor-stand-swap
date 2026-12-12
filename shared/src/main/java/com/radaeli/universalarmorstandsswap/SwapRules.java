@@ -1,15 +1,11 @@
 package com.radaeli.universalarmorstandsswap;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /** Rules shared by every stand integration: when a click asks for a swap, and where items end up. */
 public final class SwapRules {
@@ -34,12 +30,12 @@ public final class SwapRules {
 
     /** Armor with Curse of Binding: outside creative it never leaves the wearer, and is never put on one. */
     public static boolean isBound(Player player, ItemStack stack) {
-        return !player.isCreative() && EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE);
+        return TargetSupport.isBound(player, stack);
     }
 
     /** Equips the stack in its natural slot when that slot is free, otherwise stores it, otherwise drops it. */
     public static void give(ServerPlayer player, ItemStack stack) {
-        EquipmentSlot slot = player.getEquipmentSlotForItem(stack);
+        EquipmentSlot slot = TargetSupport.slotFor(player, stack);
         if (slot.isArmor() && player.getItemBySlot(slot).isEmpty()) {
             player.setItemSlot(slot, stack);
             return;
@@ -49,14 +45,13 @@ public final class SwapRules {
             return;
         }
         if (!player.getInventory().add(stack) || !stack.isEmpty()) {
-            player.drop(stack, false);
+            TargetSupport.drop(player, stack);
         }
     }
 
     /** Syncs the player's inventory and plays the equip sound once per swap. */
     public static void finishSwap(ServerPlayer player) {
         player.inventoryMenu.broadcastChanges();
-        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_GENERIC.value(),
-                SoundSource.PLAYERS, 1.0F, 1.0F);
+        TargetSupport.playEquipSound(player);
     }
 }

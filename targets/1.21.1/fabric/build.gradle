@@ -8,15 +8,23 @@ apply from: rootProject.file('../../gradle/target-conventions.gradle')
 // The scenarios are common to every loader of this Minecraft version (targets/1.21.1/src/gametest).
 sourceSets {
     gametest {
-        java.srcDir(rootProject.file('src/gametest/java'))
-        resources.srcDir(rootProject.file('src/gametest/resources'))
+        targetRoots.each { root ->
+            java.srcDir(new File(root, 'src/gametest/java'))
+            resources.srcDir(new File(root, 'src/gametest/resources'))
+            if (root != rootProject.projectDir) {
+                java.srcDir(new File(root, "${project.name}/src/gametest/java"))
+                resources.srcDir(new File(root, "${project.name}/src/gametest/resources"))
+            }
+        }
+        hideOverridden(java)
+        hideOverridden(resources)
         compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
         runtimeClasspath += sourceSets.main.runtimeClasspath
     }
 }
 
 loom {
-    accessWidenerPath = file('src/main/resources/universal_armor_stands_swap.accesswidener')
+    accessWidenerPath = targetRoots.collect { new File(it, 'fabric/src/main/resources/universal_armor_stands_swap.accesswidener') }.find { it.exists() }
 
     mods {
         "${mod_id}" {

@@ -1,0 +1,49 @@
+modLoader="javafml"
+loaderVersion="${forge_loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''${mod_description}'''
+
+[[dependencies.${mod_id}]]
+modId="forge"
+mandatory=true
+versionRange="[${forge_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+mandatory=true
+versionRange="[${minecraft_version}]"
+ordering="NONE"
+side="BOTH"
+
+# Advanced Stands is never bundled nor compiled against. Without it only the vanilla armor stand is handled.
+[[dependencies.${mod_id}]]
+modId="advancedstands"
+mandatory=false
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"
+
+# Curios and Curious Armor Stands are never bundled. The Curios API is the only thing we compile against; the swap of
+# curios on a vanilla armor stand only exists while both are loaded. Running before Curious Armor Stands' own click handler
+# is done in code (ShiftSwapEvents), not by load order.
+[[dependencies.${mod_id}]]
+modId="curios"
+mandatory=false
+versionRange="[0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="curious_armor_stands"
+mandatory=false
+versionRange="[0,)"
+ordering="NONE"
+side="BOTH"

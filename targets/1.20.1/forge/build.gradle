@@ -1,0 +1,109 @@
+buildscript {
+    repositories {
+        maven { url = 'https://maven.minecraftforge.net/' }
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:6.0.54'
+    }
+}
+
+apply plugin: 'net.minecraftforge.gradle'
+apply from: rootProject.file('../../gradle/target-conventions.gradle')
+
+// Development-only GameTests. A separate source set and mod id, never packaged in the mod JAR.
+// The scenarios are common to every loader of this Minecraft version (targets/1.20.1/src/gametest).
+sourceSets {
+    gametest {
+        targetRoots.each { root ->
+            java.srcDir(new File(root, 'src/gametest/java'))
+            resources.srcDir(new File(root, 'src/gametest/resources'))
+            if (root != rootProject.projectDir) {
+                java.srcDir(new File(root, "${project.name}/src/gametest/java"))
+                resources.srcDir(new File(root, "${project.name}/src/gametest/resources"))
+            }
+        }
+        hideOverridden(java)
+        hideOverridden(resources)
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+
+minecraft {
+    mappings channel: 'official', version: minecraftVersion
+    copyIdeResources = true
+    accessTransformer = project.file('src/main/resources/META-INF/accesstransformer.cfg')
+
+    runs {
+        configureEach {
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'info'
+            // Curios (a dev-time dependency only) ships a Mixin refmap in SRG names; this remaps it to the game's names.
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${project.layout.buildDirectory.get().asFile}/createSrgToMcp/output.srg"
+        }
+        client {
+            workingDirectory project.file('../../../runs/forge-1.20.1/client')
+            mods {
+                "${mod_id}" { source sourceSets.main }
+            }
+        }
+        server {
+            workingDirectory project.file('../../../runs/forge-1.20.1/server')
+            args '--nogui'
+            mods {
+                "${mod_id}" { source sourceSets.main }
+            }
+        }
+        // Headless GameTests (with the optional mods of the chosen testProfile). Exits non-zero on any failed test.
+        gameTestServer {
+            workingDirectory project.file('../../../runs/forge-1.20.1/gametest')
+            property 'forge.enabledGameTestNamespaces', "${mod_id}_gametest"
+            mods {
+                "${mod_id}" { source sourceSets.main }
+                "${mod_id}_gametest" { source sourceSets.gametest }
+            }
+        }
+    }
+}
+
+repositories {
+    // The dev-mods jars are reobfuscated to SRG names; ForgeGradle maps them (fg.deobf) from here.
+    flatDir { dirs devModsDir }
+    maven {
+        name = 'Curios'
+        url = 'https://maven.theillusivec4.top/'
+        content { includeGroup 'top.theillusivec4.curios' }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraftVersion}-${forgeVersion}"
+
+    // Only the public API, and only to compile: the game gets the real Curios at runtime when the profile asks for it.
+    compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curiosVersion}:api")
+    gametestCompileOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curiosVersion}:api")
+    if (withCuriosApi) {
+        runtimeOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curiosVersion}")
+    }
+    devModJars.files.each { jar ->
+        runtimeOnly fg.deobf("devmods:${jar.name - '.jar'}:local")
+    }
+}
+
+jar {
+    manifest {
+        attributes([
+            'Specification-Title': modId,
+            'Specification-Vendor': modAuthors,
+            'Specification-Version': '1',
+            'Implementation-Title': modName,
+            'Implementation-Version': project.version,
+            'Implementation-Vendor': modAuthors
+        ])
+    }
+    finalizedBy 'reobfJar'
+}
+
+tasks.named('build').configure { dependsOn 'reobfJar' }

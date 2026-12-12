@@ -104,6 +104,12 @@ O objetivo é validar a arquitetura nova sem mudar a jogabilidade.
 
 ## Fase 3: portar para 1.20.1 e estender o vanilla às 26.x
 
+> **Status (2026-12-12): feita.** Os dez alvos existem, com vanilla, Advanced Stands nos quatro alvos onde ele tem release e Curios no Forge 1.20.1.
+> - **Código comum entre alvos**: `shared/` não nomeia mais API que mudou entre versões; o que mudou fica atrás de `TargetSupport` (uma cópia por alvo, mesmas assinaturas). A integração do Advanced Stands foi para `shared/`. Os alvos 26.2 e 26.3 reaproveitam os fontes do 26.1.2 por `common_target` em `gradle.properties` e só guardam o que difere. `advanced_stands=false` tira a integração do alvo.
+> - **26.x**: os GameTests viraram entradas de registro (`TEST_FUNCTION` mais `FunctionGameTestInstance` no NeoForge, métodos anotados no Fabric, com guarda contra divergência). Mudanças de API: `Identifier`, `KeyMapping.Category`, `ClientPacketDistributor`, `ValueOutput`/`ValueInput`, `EntityTypes` e `EntityInteract` (26.2), SDL no lugar de GLFW e `spawnAtLocation` (26.3).
+> - **Sonda do Advanced Stands 1.20.1** (jar 2.0.0, caixa-preta, Forge e Fabric com resultado idêntico): o armor stand recebe cada peça no próprio slot clicando em qualquer altura, devolve a antiga se o slot estiver ocupado, recusa elytra e abóbora, e de mão vazia devolve só a peça da altura clicada (0,05, 0,5, 0,95 e 1,5). O tool stand aceita ferramenta (picareta) e recusa espada, arco e escudo. O weapon stand aceita espada e, ocupado, devolve a guardada sem pegar o item da mão. É o mesmo comportamento do 1.21.1, então o algoritmo foi reaproveitado.
+> - **Curious Armor Stands 1.20-5.1.0 (jar real)**: o handler dele atende qualquer clique direito no armor stand e, no Forge, o `ordering` do `mods.toml` não garante que o nosso rode antes (mods são construídos em paralelo): 10 cenários falharam. A correção registra os nossos listeners no common setup e registra os dele de novo depois.
+
 **3A. 1.20.1, com vanilla e Advanced Stands nos dois loaders**
 - `targets/1.20.1/`, Java 17:
   - **Forge**: ForgeGradle, reobf e refmap se houver Mixin;
@@ -127,7 +133,7 @@ O objetivo é validar a arquitetura nova sem mudar a jogabilidade.
 
 ## Fase 4: Curios no armor stand vanilla (1.21.1 NeoForge e 1.20.1 Forge)
 
-> **Status (2026-12-11): adiantada para o 1.21.1 NeoForge; falta o 1.20.1 Forge (fase 3) e a validação em jogo.** A sondagem do Curious Armor Stands 8.0.1 (jar de 1.21.1) mostrou:
+> **Status (2026-12-12): feita para o 1.21.1 NeoForge e portada para o 1.20.1 Forge (validada com o jar real do Curious Armor Stands, ver fase 3); falta a validação em jogo.** A sondagem do Curious Armor Stands 8.0.1 (jar de 1.21.1) mostrou:
 > - O mod é só dados e um handler de clique. `data/curious_armor_stands/curios/entities/slots.json` dá ao `minecraft:armor_stand` o tipo de slot `curio`, e o handler de `EntityInteractSpecific` equipa e retira curios **sem exigir shift**. O mod id é `curious_armor_stands` e o jar declara licença MIT.
 > - Ele guarda o que o stand mostra nos **slots cosméticos** (`getCosmeticStacks`) do tipo `curio`, não nos normais. A troca é entre os stacks normais do jogador e os cosméticos do stand.
 > - Os 7 slots extras (8 no total) vêm de um modificador permanente `curious_armor_stands:slots` (+7), aplicado só no primeiro clique normal. Como o shift + clique cancela o evento antes dele, a integração aplica o mesmo modificador (mesmo id) antes de trocar.

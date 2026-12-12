@@ -37,7 +37,7 @@ public final class SwapKeys {
     }
 
     public static boolean isHeld(Player player, SwapAction action) {
-        if (player.level().isClientSide) {
+        if (player.level().isClientSide()) {
             ClientKeys keys = clientKeys;
             return keys != null ? keys.isHeld(action) : player.isSecondaryUseActive();
         }

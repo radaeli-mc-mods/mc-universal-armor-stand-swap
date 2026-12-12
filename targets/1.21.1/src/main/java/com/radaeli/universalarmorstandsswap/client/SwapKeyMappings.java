@@ -41,7 +41,7 @@ public final class SwapKeyMappings {
         private final boolean forwardsPresses;
 
         private SwapKeyMapping(String name, boolean forwardsPresses) {
-            super(name, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_SHIFT, CATEGORY);
+            super(name, InputConstants.Type.KEYSYM, InputConstants.KEY_LSHIFT, CATEGORY);
             this.forwardsPresses = forwardsPresses;
         }
 

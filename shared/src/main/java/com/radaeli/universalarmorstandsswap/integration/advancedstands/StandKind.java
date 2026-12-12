@@ -1,9 +1,8 @@
 package com.radaeli.universalarmorstandsswap.integration.advancedstands;
 
+import com.radaeli.universalarmorstandsswap.TargetSupport;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.Nullable;
@@ -29,12 +28,12 @@ public enum StandKind {
 
     @Nullable
     public static StandKind of(BlockState state) {
-        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-        if (!STANDS_NAMESPACE.equals(id.getNamespace())) {
+        if (!STANDS_NAMESPACE.equals(TargetSupport.blockNamespace(state))) {
             return null;
         }
+        String path = TargetSupport.blockPath(state);
         for (StandKind kind : values()) {
-            if (id.getPath().startsWith(kind.pathPrefix)) {
+            if (path.startsWith(kind.pathPrefix)) {
                 return kind;
             }
         }

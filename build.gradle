@@ -16,7 +16,15 @@ def modVersion = providers.gradleProperty('mod_version')
 // mods (-PtestProfile=all, the default) runs locally, from the jars in libs/dev-mods/<minecraft>-<loader>/.
 def extraTargetChecks = [
     'neoforge-1.21.1': [':neoforge:runGameTest'],
-    'fabric-1.21.1': [':fabric:runGametest']
+    'fabric-1.21.1': [':fabric:runGametest'],
+    'forge-1.20.1': [':forge:runGameTestServer'],
+    'fabric-1.20.1': [':fabric:runGametest'],
+    'neoforge-26.1.2': [':neoforge:runGameTest'],
+    'fabric-26.1.2': [':fabric:runGametest'],
+    'neoforge-26.2': [':neoforge:runGameTest'],
+    'fabric-26.2': [':fabric:runGametest'],
+    'neoforge-26.3': [':neoforge:runGameTest'],
+    'fabric-26.3': [':fabric:runGametest']
 ]
 
 def buildTasks = []

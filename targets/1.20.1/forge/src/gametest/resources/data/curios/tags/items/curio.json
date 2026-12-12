@@ -1,0 +1,9 @@
+{
+  "values": [
+    "minecraft:diamond",
+    "minecraft:emerald",
+    "minecraft:iron_helmet",
+    {"id": "universal_armor_stands_swap_gametest:locked_charm", "required": false},
+    {"id": "universal_armor_stands_swap_gametest:picky_charm", "required": false}
+  ]
+}

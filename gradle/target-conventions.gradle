@@ -6,6 +6,26 @@ rootProject.file('../../gradle.properties').withInputStream { identity.load(it) 
 def targetProps = new Properties()
 rootProject.file('gradle.properties').withInputStream { targetProps.load(it) }
 
+// A target can reuse the sources of other targets (common_target in its gradle.properties, a comma-separated list, the
+// nearest first): the 26.x versions share most of their code, so 26.2 and 26.3 only carry what differs. The target's
+// own folders come first, and a file that exists in an earlier root hides the same file of a later one.
+def commonTargets = targetProps.getProperty('common_target', '').split(',').collect { it.trim() }.findAll { !it.isEmpty() }
+ext.targetRoots = [rootProject.projectDir] + commonTargets.collect { rootProject.file("../${it}") }
+
+// Applies to a source directory set: drops every file that an earlier root overrides.
+ext.hideOverridden = { SourceDirectorySet files ->
+    def roots = targetRoots.collect { it.toPath().toAbsolutePath().normalize() }
+    files.exclude { element ->
+        // Only files: excluding a folder would drop everything under it, overridden or not.
+        if (element.directory) {
+            return false
+        }
+        def file = element.file.toPath().toAbsolutePath().normalize()
+        int own = roots.findIndexOf { file.startsWith(it) }
+        own > 0 && (0..<own).any { roots[it].resolve(roots[own].relativize(file)).toFile().exists() }
+    }
+}
+
 ext.modId = identity.getProperty('mod_id')
 ext.modName = identity.getProperty('mod_name')
 ext.modVersion = findProperty('mod_version') ?: identity.getProperty('mod_version')
@@ -19,6 +39,8 @@ ext.javaVersion = targetJavaVersion
 ext.neoforgeVersion = targetProps.getProperty('neoforge_version', '')
 ext.neoforgeDevVersion = targetProps.getProperty('neoforge_dev_version', neoforgeVersion)
 ext.neoforgeLoaderVersionRange = targetProps.getProperty('neoforge_loader_version_range', '')
+ext.forgeVersion = targetProps.getProperty('forge_version', '')
+ext.forgeLoaderVersionRange = targetProps.getProperty('forge_loader_version_range', '')
 ext.fabricLoaderVersion = targetProps.getProperty('fabric_loader_version', '')
 ext.fabricLoaderDevVersion = targetProps.getProperty('fabric_loader_dev_version', fabricLoaderVersion)
 ext.fabricApiVersion = targetProps.getProperty('fabric_api_version', '')
@@ -43,10 +65,23 @@ java {
 // Code common to every loader of this Minecraft version, then code common to every Minecraft version.
 sourceSets {
     main {
-        java.srcDir(rootProject.file('src/main/java'))
+        targetRoots.each { root ->
+            java.srcDir(new File(root, 'src/main/java'))
+            if (root != rootProject.projectDir) {
+                java.srcDir(new File(root, "${project.name}/src/main/java"))
+                resources.srcDir(new File(root, "${project.name}/src/main/resources"))
+            }
+        }
         java.srcDir(rootProject.file('../../shared/src/main/java'))
         resources.srcDir(rootProject.file('../../shared/src/main/resources'))
+        hideOverridden(java)
+        hideOverridden(resources)
     }
+}
+
+// The Advanced Stands integration only exists for the versions that have that mod (see advanced_stands in gradle.properties).
+if (targetProps.getProperty('advanced_stands', 'true') != 'true') {
+    sourceSets.main.java.exclude 'com/radaeli/universalarmorstandsswap/integration/advancedstands/**'
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -66,6 +101,8 @@ tasks.named('processResources').configure {
         java_version: "${targetJavaVersion}",
         neoforge_version: neoforgeVersion,
         neoforge_loader_version_range: neoforgeLoaderVersionRange,
+        forge_version: forgeVersion,
+        forge_loader_version_range: forgeLoaderVersionRange,
         fabric_loader_version: fabricLoaderVersion,
         fabric_api_version: fabricApiVersion
     ]
@@ -80,6 +117,8 @@ tasks.named('processResources').configure {
 // libs/dev-mods/<minecraft>-<loader>/ (gitignored):
 //   Advanced Stands (all-rights-reserved) and its Architectury   -> "Advanced Stands*.jar", "architectury*.jar"
 //   Curious Armor Stands                                         -> "curious_armor_stands*.jar"
+//   Forge 1.20.1 only, for manual tests (file names without spaces): "artifacts*.jar", "cloth-config*.jar" and
+//     "expandability*.jar" and "mixinextras*.jar" (taken out of the Artifacts jar: ForgeGradle does not map nested jars)
 // Curios itself comes from its Maven. Choose what the game runs with:
 //   -PtestProfile=none            no optional mod: the vanilla armor stand only
 //   -PtestProfile=advancedstands  Advanced Stands
@@ -100,9 +139,13 @@ ext.devModsDir = rootProject.file(providers.gradleProperty('devModsDir')
         .getOrElse("../../libs/dev-mods/${minecraftVersion}-${project.name}"))
 def devJarPatterns = []
 if (withAdvancedStands) {
-    devJarPatterns += ['Advanced Stands*.jar', 'architectury*.jar']
+    devJarPatterns += ['Advanced Stands*.jar', 'advancedstands*.jar', 'architectury*.jar']
 }
 if (withCuriousArmorStands) {
     devJarPatterns += ['curious_armor_stands*.jar']
+}
+if (profile == 'all') {
+    // Curios-slot items to try the swap with by hand, and what they need (ForgeGradle cannot load them from a run folder).
+    devJarPatterns += ['artifacts*.jar', 'cloth-config*.jar', 'expandability*.jar', 'mixinextras*.jar']
 }
 ext.devModJars = files(devJarPatterns.collect { fileTree(dir: devModsDir, include: it) })

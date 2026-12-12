@@ -1,0 +1,70 @@
+plugins {
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+apply from: rootProject.file('../../gradle/target-conventions.gradle')
+
+// Development-only GameTests. A separate source set and mod id, never packaged in the mod JAR.
+// The scenarios are common to every loader of this Minecraft version (targets/26.3/src/gametest).
+sourceSets {
+    gametest {
+        targetRoots.each { root ->
+            java.srcDir(new File(root, 'src/gametest/java'))
+            resources.srcDir(new File(root, 'src/gametest/resources'))
+            if (root != rootProject.projectDir) {
+                java.srcDir(new File(root, "${project.name}/src/gametest/java"))
+                resources.srcDir(new File(root, "${project.name}/src/gametest/resources"))
+            }
+        }
+        hideOverridden(java)
+        hideOverridden(resources)
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+    gametestRuntimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    localRuntime devModJars
+}
+
+neoForge {
+    version = neoforgeDevVersion
+    addModdingDependenciesTo sourceSets.gametest
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+        "${mod_id}_gametest" {
+            sourceSet sourceSets.gametest
+        }
+    }
+
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('../../../runs/neoforge-26.3/client')
+            loadedMods = [mods.getByName(mod_id)]
+        }
+        server {
+            server()
+            gameDirectory = project.file('../../../runs/neoforge-26.3/server')
+            loadedMods = [mods.getByName(mod_id)]
+            programArgument '--nogui'
+        }
+        // Headless GameTests (with the optional mods of the chosen testProfile). Exits non-zero on any failed test.
+        gameTest {
+            type = 'gameTestServer'
+            gameDirectory = project.file('../../../runs/neoforge-26.3/gametest')
+            sourceSet = sourceSets.gametest
+            loadedMods = [mods.getByName(mod_id), mods.getByName("${mod_id}_gametest")]
+            systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id}_gametest"
+        }
+    }
+}

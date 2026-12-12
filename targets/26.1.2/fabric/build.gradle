@@ -1,0 +1,76 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.15.5'
+}
+
+apply from: rootProject.file('../../gradle/target-conventions.gradle')
+
+// Development-only GameTests. A separate source set and mod id, never packaged in the mod JAR.
+// The scenarios are common to every loader of this Minecraft version (targets/26.1.2/src/gametest).
+sourceSets {
+    gametest {
+        targetRoots.each { root ->
+            java.srcDir(new File(root, 'src/gametest/java'))
+            resources.srcDir(new File(root, 'src/gametest/resources'))
+            if (root != rootProject.projectDir) {
+                java.srcDir(new File(root, "${project.name}/src/gametest/java"))
+                resources.srcDir(new File(root, "${project.name}/src/gametest/resources"))
+            }
+        }
+        hideOverridden(java)
+        hideOverridden(resources)
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+}
+
+loom {
+    accessWidenerPath = targetRoots.collect { new File(it, 'fabric/src/main/resources/universal_armor_stands_swap.accesswidener') }.find { it.exists() }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+        "${mod_id}_gametest" {
+            sourceSet sourceSets.gametest
+        }
+    }
+
+    runs {
+        client {
+            client()
+            setConfigName('Fabric Client')
+            runDir '../../../runs/fabric-26.1.2/client'
+        }
+        server {
+            server()
+            setConfigName('Fabric Server')
+            runDir '../../../runs/fabric-26.1.2/server'
+        }
+        // Headless GameTests (with the optional mods of the chosen testProfile). Exits non-zero on any failed test.
+        gametest {
+            server()
+            setConfigName('Fabric GameTest')
+            source sourceSets.gametest
+            runDir '../../../runs/fabric-26.1.2/gametest'
+            vmArg '-Dfabric-api.gametest'
+            vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('test-results/gametest/TEST-gametest.xml').get().asFile}"
+        }
+    }
+}
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+    gametestRuntimeClasspath.extendsFrom localRuntime
+}
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraftVersion}"
+    implementation "net.fabricmc:fabric-loader:${fabricLoaderDevVersion}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+    localRuntime devModJars
+}

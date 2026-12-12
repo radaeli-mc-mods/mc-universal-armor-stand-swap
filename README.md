@@ -4,7 +4,7 @@
 
 <p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-amor-advanced-stands-shift-swap/main/docs/gallery/section-titles/what_it_is.png" alt="WHAT IT IS?" width="267"></p>
 
-Changing outfits on an armor stand means clicking it once per piece. This mod makes it one click: **sneak and right-click a stand** and you swap your whole equipment with it. It works on the **vanilla armor stand** and, when installed, on the **Advanced Stands** stands. With **Curious Armor Stands** (NeoForge), the curios on the vanilla armor stand are swapped in the same click.
+Changing outfits on an armor stand means clicking it once per piece. This mod makes it one click: **sneak and right-click a stand** and you swap your whole equipment with it. It works on the **vanilla armor stand** and, when installed, on the **Advanced Stands** stands. With **Curious Armor Stands** (NeoForge 1.21.1 and Forge 1.20.1), the curios on the vanilla armor stand are swapped in the same click.
 
 It adds no blocks, items or menus. It only changes what a sneaking right-click does on a stand.
 
@@ -41,10 +41,15 @@ A normal right-click (without sneaking) works exactly as before. Players in adve
 
 <p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-amor-advanced-stands-shift-swap/main/docs/gallery/section-titles/requirements.png" alt="REQUIREMENTS" width="355"></p>
 
-- Minecraft **1.21.1**
-- **NeoForge** 21.1.236 or newer, or **Fabric** (Loader 0.17.2 or newer, with Fabric API)
+| Minecraft | Loaders | Vanilla armor stand | Advanced Stands | Curios |
+|---|---|---|---|---|
+| **26.3**, **26.2**, **26.1.2** | NeoForge, Fabric | Yes | No | No |
+| **1.21.1** | NeoForge, Fabric | Yes | Yes | NeoForge only |
+| **1.20.1** | Forge, Fabric | Yes | Yes | Forge only |
+
+- **NeoForge** 21.1.236 or newer on 1.21.1 (the 26.x versions need the NeoForge build of the same Minecraft version), **Forge** 47.4.28 or newer on 1.20.1, or **Fabric** (Loader 0.17.2 or newer on 1.20.1 and 1.21.1, and Fabric API on every version).
 - **Advanced Stands** (and Architectury, which it needs) is optional. Without it, only the vanilla armor stand is affected.
-- **Curios** and **Curious Armor Stands** are optional and NeoForge only. The curios swap needs both; without them nothing about curios changes.
+- **Curios** and **Curious Armor Stands** are optional. The curios swap needs both; without them nothing about curios changes.
 
 Install it on both the **client** and the **server**.
 

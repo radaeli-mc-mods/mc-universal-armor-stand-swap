@@ -21,8 +21,12 @@ ACCESS_FILE = "universal_armor_stands_swap.accesswidener"
 # Mods we integrate with without ever shipping a byte of them (Advanced Stands is all-rights-reserved). These are the
 # packages and ids of the other mods: our own Curios integration class lives under our package and is allowed.
 THIRD_PARTY_MARKERS = ("theillusivec4", "curiousarmorstands", "curious_armor_stands", "architectury")
-# Our own Curios integration: it exists on NeoForge 1.21.1 only, where Curios and Curious Armor Stands do.
+# Our own Curios integration: it exists where Curios and Curious Armor Stands do (see CURIOS_TARGETS).
 CURIOS_INTEGRATION = "integration/curios/CuriosArmorStandIntegration"
+# Where the optional integrations exist: Advanced Stands has releases for 1.21.1 and 1.20.1 only, and Curios (with
+# Curious Armor Stands) is wired on NeoForge 1.21.1 and Forge 1.20.1. Everywhere else the jar carries neither.
+ADVANCED_STANDS_VERSIONS = ("1.21.1", "1.20.1")
+CURIOS_TARGETS = (("neoforge", "1.21.1"), ("forge", "1.20.1"))
 # Development-only GameTests must never reach the production jar.
 TEST_MARKERS = ("gametest", "/structure/", "org/junit/")
 
@@ -61,9 +65,12 @@ def check_toml_loader(jar: zipfile.ZipFile, args, toml_path: str, dep_type: str,
     if not re.search(rf'modId="{loader_dep}"\s*\n{dep_type}', toml):
         fail(f"{args.loader} metadata declares no required {loader_dep} dependency")
     # Optional integrations are declared optional, never required.
-    optional = re.search(r'modId="advancedstands"\s*\n(?:type="optional"|mandatory=false)', toml)
-    if not optional:
-        fail("Advanced Stands must be declared as an optional dependency")
+    if args.minecraft_version in ADVANCED_STANDS_VERSIONS:
+        optional = re.search(r'modId="advancedstands"\s*\n(?:type="optional"|mandatory=false)', toml)
+        if not optional:
+            fail("Advanced Stands must be declared as an optional dependency")
+    elif "advancedstands" in toml:
+        fail("Advanced Stands has no release for this version, its metadata must not mention it")
 
 
 def check_curios_metadata(toml: str) -> None:
@@ -99,13 +106,16 @@ def main() -> None:
             access_file = "META-INF/accesstransformer.cfg"
             if f'file="{access_file}"' not in read_text(jar, toml_path):
                 fail("NeoForge metadata does not declare the access transformer")
-            check_curios_metadata(read_text(jar, toml_path))
+            if (args.loader, args.minecraft_version) in CURIOS_TARGETS:
+                check_curios_metadata(read_text(jar, toml_path))
             forbidden_loader_paths = ("/fabric/", "/forge/")
         elif args.loader == "forge":
             toml_path = "META-INF/mods.toml"
             check_toml_loader(jar, args, toml_path, "mandatory=true", "forge")
             main_class = f"{PACKAGE}/forge/UniversalArmorStandsSwapForge.class"
             access_file = "META-INF/accesstransformer.cfg"
+            if (args.loader, args.minecraft_version) in CURIOS_TARGETS:
+                check_curios_metadata(read_text(jar, toml_path))
             forbidden_loader_paths = ("/neoforge/", "/fabric/")
         elif args.loader == "fabric":
             metadata_text = read_text(jar, "fabric.mod.json")
@@ -126,6 +136,8 @@ def main() -> None:
                 fail(f"Fabric Java dependency should be >={args.java}")
             if "advancedstands" in depends:
                 fail("Advanced Stands must be optional on Fabric (suggests), not a hard dependency")
+            if args.minecraft_version not in ADVANCED_STANDS_VERSIONS and "advancedstands" in metadata.get("suggests", {}):
+                fail("Advanced Stands has no release for this version, the metadata must not suggest it")
             main_class = f"{PACKAGE}/fabric/UniversalArmorStandsSwapFabric.class"
             entrypoints = metadata.get("entrypoints", {}).get("main", [])
             if entrypoints != [main_class.removesuffix(".class").replace("/", ".")]:
@@ -147,18 +159,23 @@ def main() -> None:
         # Code common to every loader must be in the jar.
         for common in ("SwapRules", "ShiftSwapHandler", "StandPlatform", "Integrations",
                        "integration/IntegrationRegistry", "integration/vanilla/VanillaArmorStandIntegration",
-                       "integration/advancedstands/AdvancedStandsIntegration", "SwapAction", "SwapKeys",
-                       "network/SwapKeysPayload", "client/SwapKeyMappings", "client/SwapKeyReporter"):
+                       "SwapAction", "SwapKeys", "TargetSupport", "network/SwapKeysPayload",
+                       "client/SwapKeyMappings", "client/SwapKeyReporter"):
             if f"{PACKAGE}/{common}.class" not in names:
                 fail(f"missing common class {common}")
+        has_advanced_stands = f"{PACKAGE}/integration/advancedstands/AdvancedStandsIntegration.class" in names
+        if args.minecraft_version in ADVANCED_STANDS_VERSIONS and not has_advanced_stands:
+            fail("missing common class integration/advancedstands/AdvancedStandsIntegration")
+        if args.minecraft_version not in ADVANCED_STANDS_VERSIONS and any("advancedstands" in name.lower() for name in names):
+            fail("this version has no Advanced Stands release, the jar must not carry its integration")
 
-        # Curios exists on NeoForge 1.21.1 only; nowhere else the jar may carry its integration, or mention it.
+        # Curios exists on the targets listed above only; nowhere else the jar may carry its integration, or mention it.
         has_curios_class = f"{PACKAGE}/{CURIOS_INTEGRATION}.class" in names
-        wants_curios = args.loader == "neoforge" and args.minecraft_version == "1.21.1"
+        wants_curios = (args.loader, args.minecraft_version) in CURIOS_TARGETS
         if wants_curios and not has_curios_class:
             fail(f"missing {args.loader} Curios integration class {CURIOS_INTEGRATION}")
         if not wants_curios and any("curios" in name.lower() for name in names):
-            fail("only NeoForge 1.21.1 carries the Curios integration")
+            fail("only NeoForge 1.21.1 and Forge 1.20.1 carry the Curios integration")
 
         lowered = [name.lower() for name in names]
         if any(path in f"/{name}" for path in forbidden_loader_paths for name in lowered):

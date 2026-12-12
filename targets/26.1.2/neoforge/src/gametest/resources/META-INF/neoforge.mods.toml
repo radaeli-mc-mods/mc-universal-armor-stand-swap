@@ -1,0 +1,33 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="universal_armor_stands_swap_gametest"
+version="0.0.0"
+displayName="Universal Armor Stands Swap - GameTests"
+description='''Development-only GameTests. Never shipped.'''
+
+[[dependencies.universal_armor_stands_swap_gametest]]
+modId="universal_armor_stands_swap"
+type="required"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.universal_armor_stands_swap_gametest]]
+modId="advancedstands"
+type="optional"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.universal_armor_stands_swap_gametest]]
+modId="curios"
+type="optional"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.universal_armor_stands_swap_gametest]]
+modId="curious_armor_stands"
+type="optional"
+ordering="AFTER"
+side="BOTH"
