@@ -2,13 +2,13 @@
 
 <p align="center" style="text-align: center;">For vanilla armor stands, <b>Advanced Stands</b> and <b>Curious Armor Stands</b></p>
 
-<p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-amor-advanced-stands-shift-swap/main/docs/gallery/section-titles/what_it_is.png" alt="WHAT IT IS?" width="267"></p>
+<p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-universal-armor-stand-swap/main/docs/gallery/section-titles/what_it_is.png" alt="WHAT IT IS?" width="267"></p>
 
 Changing outfits on an armor stand means clicking it once per piece. This mod makes it one click: **sneak and right-click a stand** and you swap your whole equipment with it. It works on the **vanilla armor stand** and, when installed, on the **Advanced Stands** stands. With **Curious Armor Stands** (NeoForge 1.21.1 and Forge 1.20.1), the curios on the vanilla armor stand are swapped in the same click.
 
 It adds no blocks, items or menus. It only changes what a sneaking right-click does on a stand.
 
-<p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-amor-advanced-stands-shift-swap/main/docs/gallery/section-titles/how-do-i-use-it.png" alt="HOW DO I USE IT?" width="371"></p>
+<p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-universal-armor-stand-swap/main/docs/gallery/section-titles/how-do-i-use-it.png" alt="HOW DO I USE IT?" width="371"></p>
 
 **Sneak + right-click** a stand (by default: the swap keys start on **Shift**, and you can rebind them, see below):
 
@@ -39,7 +39,7 @@ For example, put the curios key on **Alt**: Shift + right-click then swaps only 
 
 A normal right-click (without sneaking) works exactly as before. Players in adventure mode keep the normal click on vanilla stands.
 
-<p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-amor-advanced-stands-shift-swap/main/docs/gallery/section-titles/requirements.png" alt="REQUIREMENTS" width="355"></p>
+<p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-universal-armor-stand-swap/main/docs/gallery/section-titles/requirements.png" alt="REQUIREMENTS" width="355"></p>
 
 | Minecraft | Loaders | Vanilla armor stand | Advanced Stands | Curios |
 |---|---|---|---|---|
@@ -55,6 +55,6 @@ Install it on both the **client** and the **server**.
 
 This is an unofficial addon, not affiliated with the authors of Advanced Stands. It contains none of their code or assets.
 
-<p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-amor-advanced-stands-shift-swap/main/docs/gallery/section-titles/can_i_use.png" alt="CAN I USE THIS IN A MODPACK?" width="679"></p>
+<p align="center" style="background-color: #F4ECD0; text-align: center;"><img src="https://raw.githubusercontent.com/radaeli-mc-mods/mc-universal-armor-stand-swap/main/docs/gallery/section-titles/can_i_use.png" alt="CAN I USE THIS IN A MODPACK?" width="679"></p>
 
 Yes. The mod is under the **MIT** license. Add it to any modpack.
