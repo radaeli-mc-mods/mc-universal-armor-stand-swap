@@ -128,14 +128,14 @@ create GitHub Releases.
 
 ### Pipeline settings
 
-The `curseforge.projectId` in `.github/mod-pipeline.json` is still a placeholder. JSON has no
-comments and the schema rejects extra keys, so use this table to find what to
-fill in:
+The CurseForge project ID is `1871334`, set in `curseforge.projectId` in
+`.github/mod-pipeline.json`. JSON has no comments and the schema rejects extra
+keys, so use this table to see what each field holds:
 
-| Field                      | Template value                          | What to put there                                                                                                                                              |
+| Field                      | Value                                   | What to put there                                                                                                                                              |
 | -------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `displayName`              | `Universal Armor Stands Swap`                | **Required.** The mod name used in CurseForge file titles.                                                                                                     |
-| `curseforge.projectId`     | `"0"`                                   | **Required.** The numeric CurseForge project ID, as a string of digits (for example `"123456"`), not the slug. `"0"` passes validation, so replace it yourself. |
+| `curseforge.projectId`     | `"1871334"`                             | **Required.** The numeric CurseForge project ID, as a string of digits, not the slug.                                                                          |
 | `targets[].files`          | `targets/1.21.1/neoforge/build/libs/universal_armor_stands_swap-*+1.21.1-neoforge.jar` | **Required.** One entry per target, with the target's own `build/libs` folder and your `mod_id`.                                                       |
 | `targets[].dependencies`   | `[]`                                    | One entry per CurseForge dependency, such as `"r-ui-lib(required)"` or `"jei(optional)"`. Keep `[]` if there are none.                                         |
 | `curseforge.releaseType`   | `auto`                                  | `auto`, `alpha`, `beta` or `release`. See the note on the release channel below.                                                                               |
